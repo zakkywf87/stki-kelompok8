@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
+import * as echarts from "echarts";
+import anime from "animejs";
 import {
   Play,
   Pause,
@@ -9,6 +11,7 @@ import {
   TrendingUp,
   Info,
   Crosshair,
+  Sparkles,
 } from "lucide-react";
 
 // Pewarnaan Klaster K-Means disamakan persis dengan Gambar 2 Artikel JDMSI (Matplotlib tab10)
@@ -82,10 +85,30 @@ export default function AnalyticsPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Refs Kanvas 3D
   const canvasRef = useRef(null);
   const projectedRef = useRef([]);
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 });
 
+  // Refs ECharts (Grafik 2 & Grafik 3)
+  const lengthChartElRef = useRef(null);
+  const lengthChartInstRef = useRef(null);
+  const curveChartElRef = useRef(null);
+  const curveChartInstRef = useRef(null);
+
+  // Refs Anime.js (KPI Cards & Animated Scorecard)
+  const modelCardsWrapRef = useRef(null);
+  const detailCardsWrapRef = useRef(null);
+  const optimalBadgeRef = useRef(null);
+  const prevMetricsRef = useRef({
+    deviation: 0,
+    pendek: 0,
+    sedang: 0,
+    panjang: 0,
+    loyal: 0,
+  });
+
+  // State 3D Scatter
   const [rotation, setRotation] = useState({ yaw: 0.65, pitch: 0.42 });
   const [activeView, setActiveView] = useState("3d");
   const [autoRotate, setAutoRotate] = useState(true);
@@ -93,11 +116,22 @@ export default function AnalyticsPanel() {
   const [visibleClusters, setVisibleClusters] = useState({ 1: true, 2: true, 3: true });
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
-  // Toggle Grafik 2: Tampilan identik Artikel (Grouped Bar) vs Deviasi vs Baseline
-  const [lengthChartMode, setLengthChartMode] = useState("article");
+  // State Grafik 2 (ECharts Length Bias)
+  const [lengthChartMode, setLengthChartMode] = useState("article"); // "article" | "deviation"
+  const [focusedModel, setFocusedModel] = useState(null); // null | "tfidf" | "bm25_75" | "bm25_50"
 
-  // Titik aktif pada Kurva Sensitivitas b (default b = 0.50)
-  const [activeBIdx, setActiveBIdx] = useState(2);
+  // State Grafik 3 (ECharts Sensitivity Curve + Sweep Simulation)
+  const [activeBIdx, setActiveBIdx] = useState(2); // default b = 0.50
+  const [sweepPlaying, setSweepPlaying] = useState(false);
+
+  // State angka teranimasi Anime.js untuk Scorecard Grafik 3
+  const [displayMetrics, setDisplayMetrics] = useState({
+    deviation: 0,
+    pendek: 0,
+    sedang: 0,
+    panjang: 0,
+    loyal: 0,
+  });
 
   const fetchAnalytics = useCallback(async () => {
     setLoading(true);
@@ -118,6 +152,7 @@ export default function AnalyticsPanel() {
     fetchAnalytics();
   }, [fetchAnalytics]);
 
+  // Auto-rotate 3D Scatter
   useEffect(() => {
     if (!autoRotate || !data) return;
     let frameId;
@@ -130,6 +165,15 @@ export default function AnalyticsPanel() {
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
   }, [autoRotate, data]);
+
+  // Sweep otomatis parameter b (0.00 -> 1.00) untuk simulasi pengujian dosen
+  useEffect(() => {
+    if (!sweepPlaying || !data?.sensitivityCurve?.length) return;
+    const timer = setInterval(() => {
+      setActiveBIdx((prev) => (prev + 1) % data.sensitivityCurve.length);
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [sweepPlaying, data]);
 
   const normalizedPoints = useMemo(() => {
     if (!data?.rfmPoints || !data?.bounds) return [];
@@ -157,7 +201,63 @@ export default function AnalyticsPanel() {
     });
   }, [data]);
 
-  // Render Kanvas 3D dengan latar kertas putih bersih (Academic Paper Ink + Gambar 2 Artikel)
+  const modelSeries = useMemo(() => {
+    if (!data?.sensitivityCurve) return [];
+    const bm25Opt = data.sensitivityCurve.find((x) => x.b === 0.5) || data.sensitivityCurve[2];
+    const bm25Base = data.sensitivityCurve.find((x) => x.b === 0.75) || data.sensitivityCurve[3];
+    return [
+      {
+        key: "baseline",
+        label: "Baseline Korpus",
+        color: MODEL_COLORS.baseline,
+        Pendek: data.baseline.Pendek,
+        Sedang: data.baseline.Sedang,
+        Panjang: data.baseline.Panjang,
+        dev: 0,
+        loyal: 25.92,
+      },
+      {
+        key: "tfidf",
+        label: "TF-IDF + Cosine",
+        color: MODEL_COLORS.tfidf,
+        Pendek: data.tfidfAgg.pendekPct,
+        Sedang: data.tfidfAgg.sedangPct,
+        Panjang: data.tfidfAgg.panjangPct,
+        dev: data.tfidfAgg.deviationPct,
+        loyal: data.tfidfAgg.loyalPct,
+      },
+      {
+        key: "bm25_75",
+        label: "BM25 (b=0.75)",
+        color: MODEL_COLORS.bm25_75,
+        Pendek: bm25Base.pendekPct,
+        Sedang: bm25Base.sedangPct,
+        Panjang: bm25Base.panjangPct,
+        dev: bm25Base.deviationPct,
+        loyal: bm25Base.loyalPct,
+      },
+      {
+        key: "bm25_50",
+        label: "BM25 (b=0.50)*",
+        color: MODEL_COLORS.bm25_50,
+        Pendek: bm25Opt.pendekPct,
+        Sedang: bm25Opt.sedangPct,
+        Panjang: bm25Opt.panjangPct,
+        dev: bm25Opt.deviationPct,
+        loyal: bm25Opt.loyalPct,
+      },
+    ];
+  }, [data]);
+
+  const activePoint = useMemo(() => {
+    if (!data?.sensitivityCurve?.length) return null;
+    const bm25Opt = data.sensitivityCurve.find((x) => x.b === 0.5) || data.sensitivityCurve[2];
+    return data.sensitivityCurve[activeBIdx] || bm25Opt;
+  }, [data, activeBIdx]);
+
+  // =========================================================================
+  // 1. RENDER KANVAS 3D RFM K-MEANS (Tetap selaras Gambar 2 Artikel JDMSI)
+  // =========================================================================
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !data) return;
@@ -206,7 +306,6 @@ export default function AnalyticsPanel() {
       ctx.stroke();
     }
 
-    // Sumbu RFM
     const origin = projCorners[0];
     const axes = [
       { to: projCorners[1], label: "Recency (Hari)", color: "#78716C" },
@@ -226,14 +325,13 @@ export default function AnalyticsPanel() {
       ctx.fillText(ax.label, ax.to.sx + 6, ax.to.sy + 4);
     }
 
-    // Proyeksikan titik sampel
     const projected = [];
     for (const pt of normalizedPoints) {
       if (!visibleClusters[pt.c]) continue;
       const p = project3D(pt.nx, pt.ny, pt.nz, yaw, pitch, width, height, scale);
       projected.push({ ...pt, ...p });
     }
-    projected.sort((a, b) => a.depth - b.depth);
+    projected.sort((a, bPt) => a.depth - bPt.depth);
     projectedRef.current = projected;
 
     for (const pt of projected) {
@@ -256,7 +354,6 @@ export default function AnalyticsPanel() {
     }
     ctx.globalAlpha = 1;
 
-    // Gambar Centroid Klaster (X merah dengan outline gelap, identik Gambar 2 Artikel)
     if (showCentroids) {
       for (const c of normalizedCentroids) {
         if (!visibleClusters[c.cid]) continue;
@@ -288,6 +385,682 @@ export default function AnalyticsPanel() {
     }
   }, [data, normalizedPoints, normalizedCentroids, rotation, visibleClusters, hoveredPoint, showCentroids]);
 
+  // =========================================================================
+  // 2. APACHE ECHARTS — GRAFIK 2 (SEBARAN PANJANG & DEVIASI VS BASELINE)
+  // =========================================================================
+  useEffect(() => {
+    const el = lengthChartElRef.current;
+    if (!el || !data || !modelSeries.length) return;
+
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
+    lengthChartInstRef.current = chart;
+
+    const categories = ["Pendek\n(≤14 tok)", "Sedang\n(15–28 tok)", "Panjang\n(>28 tok)"];
+    const catKeys = ["Pendek", "Sedang", "Panjang"];
+
+    const isArticle = lengthChartMode === "article";
+    const activeModels = isArticle ? modelSeries : modelSeries.filter((m) => m.key !== "baseline");
+
+    const option = {
+      animationDuration: 720,
+      animationEasing: "cubicOut",
+      animationDurationUpdate: 520,
+      animationEasingUpdate: "cubicInOut",
+      textStyle: {
+        fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
+      },
+      toolbox: {
+        right: 6,
+        top: -4,
+        itemSize: 13,
+        feature: {
+          saveAsImage: {
+            title: "Unduh PNG",
+            name: isArticle ? "gambar6_sebaran_panjang_top10" : "deviasi_panjang_vs_baseline",
+            pixelRatio: 2,
+            backgroundColor: "#FFFFFF",
+          },
+        },
+        iconStyle: {
+          borderColor: "#78716C",
+        },
+        emphasis: {
+          iconStyle: {
+            borderColor: "#9F1239",
+          },
+        },
+      },
+      legend: {
+        top: 2,
+        left: 0,
+        itemWidth: 12,
+        itemHeight: 9,
+        itemGap: 14,
+        textStyle: {
+          color: "#1C1917",
+          fontSize: 11,
+          fontWeight: 600,
+        },
+        selectedMode: true,
+      },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: {
+          type: "shadow",
+          shadowStyle: {
+            color: "rgba(159, 18, 57, 0.04)",
+          },
+        },
+        backgroundColor: "rgba(255, 255, 255, 0.97)",
+        borderColor: "#E7E5E4",
+        borderWidth: 1,
+        padding: [10, 12],
+        textStyle: {
+          color: "#1C1917",
+          fontSize: 11.5,
+        },
+        extraCssText: "box-shadow: 0 10px 25px -5px rgba(28, 25, 23, 0.12); border-radius: 12px;",
+        formatter: (params) => {
+          if (!Array.isArray(params) || !params.length) return "";
+          const idx = params[0].dataIndex;
+          const catName = catKeys[idx];
+          const baseVal = data.baseline[catName];
+          const rows = params
+            .map((p) => {
+              const rawVal = Number(p.value);
+              const modelObj = modelSeries.find((m) => m.label === p.seriesName);
+              const actualPct = isArticle ? rawVal : modelObj ? modelObj[catName] : rawVal;
+              const diff = Number((actualPct - baseVal).toFixed(2));
+              const diffText =
+                p.seriesName === "Baseline Korpus"
+                  ? `<span style="color:#78716C;font-size:10px;">Acuan</span>`
+                  : `<span style="color:${Math.abs(diff) <= 7 ? "#1B9E77" : "#D95F02"};font-weight:700;font-size:10px;">(${diff > 0 ? "+" : ""}${diff}%)</span>`;
+
+              return `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px;">
+                  <span style="display:inline-flex;align-items:center;gap:6px;">
+                    <span style="width:8px;height:8px;border-radius:2px;background:${p.color};display:inline-block;"></span>
+                    <span style="color:#44403C;font-weight:500;">${p.seriesName}</span>
+                  </span>
+                  <span style="font-family:var(--font-mono),monospace;font-weight:700;">
+                    ${isArticle ? `${actualPct.toFixed(1)}%` : `${rawVal > 0 ? "+" : ""}${rawVal.toFixed(1)}%`} ${diffText}
+                  </span>
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <div style="min-width:215px;">
+              <div style="font-weight:700;color:#1C1917;border-bottom:1px solid #F5F5F4;padding-bottom:4px;margin-bottom:4px;display:flex;justify-content:space-between;">
+                <span>Kategori ${catName}</span>
+                <span style="font-weight:500;color:#78716C;font-size:10.5px;">Baseline: ${baseVal}%</span>
+              </div>
+              ${rows}
+            </div>
+          `;
+        },
+      },
+      grid: {
+        top: 46,
+        right: 16,
+        bottom: 42,
+        left: 44,
+      },
+      xAxis: {
+        type: "category",
+        data: categories,
+        axisLine: { lineStyle: { color: "#D6D3D1" } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: "#1C1917",
+          fontSize: 11,
+          fontWeight: 600,
+          lineHeight: 15,
+          margin: 10,
+        },
+      },
+      yAxis: {
+        type: "value",
+        min: isArticle ? 0 : -45,
+        max: isArticle ? 100 : 55,
+        axisLabel: {
+          color: "#57534E",
+          fontSize: 10.5,
+          formatter: (val) => (isArticle ? `${val}%` : `${val > 0 ? "+" : ""}${val}%`),
+        },
+        splitLine: {
+          lineStyle: {
+            color: "#E7E5E4",
+            type: "dashed",
+          },
+        },
+      },
+      series: activeModels.map((m) => {
+        const isDimmed = focusedModel && focusedModel !== m.key;
+        const seriesData = catKeys.map((ck) => {
+          const val = isArticle ? m[ck] : Number((m[ck] - data.baseline[ck]).toFixed(2));
+          return {
+            value: val,
+            label: {
+              position: isArticle ? "top" : val >= 0 ? "top" : "bottom",
+            },
+            itemStyle: {
+              borderRadius: isArticle
+                ? [5, 5, 0, 0]
+                : val >= 0
+                  ? [5, 5, 0, 0]
+                  : [0, 0, 5, 5],
+            },
+          };
+        });
+
+        return {
+          name: m.label,
+          type: "bar",
+          barGap: "14%",
+          barMaxWidth: isArticle ? 28 : 32,
+          universalTransition: true,
+          data: seriesData,
+          itemStyle: {
+            color: m.color,
+            opacity: isDimmed ? 0.24 : 0.96,
+          },
+          emphasis: {
+            focus: "series",
+            itemStyle: {
+              opacity: 1,
+              shadowBlur: 10,
+              shadowColor: "rgba(28, 25, 23, 0.16)",
+            },
+          },
+          label: {
+            show: true,
+            distance: 4,
+            fontSize: 9.5,
+            fontWeight: 700,
+            color: isDimmed ? "#A8A29E" : "#1C1917",
+            fontFamily: "var(--font-mono), monospace",
+            formatter: ({ value }) => {
+              const v = Number(value);
+              return isArticle ? `${v.toFixed(1)}%` : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
+            },
+          },
+          ...(!isArticle && m.key === "tfidf"
+            ? {
+                markLine: {
+                  silent: true,
+                  symbol: ["none", "none"],
+                  lineStyle: { color: "#1C1917", width: 1.4, type: "solid" },
+                  label: {
+                    show: true,
+                    position: "insideEndTop",
+                    formatter: "Baseline 0%",
+                    color: "#57534E",
+                    fontSize: 10,
+                    fontWeight: 600,
+                  },
+                  data: [{ yAxis: 0 }],
+                },
+              }
+            : {}),
+        };
+      }),
+    };
+
+    chart.setOption(option, true);
+
+    const ro = new ResizeObserver(() => {
+      chart.resize();
+    });
+    ro.observe(el);
+
+    return () => {
+      ro.disconnect();
+    };
+  }, [data, modelSeries, lengthChartMode, focusedModel]);
+
+  // =========================================================================
+  // 3. APACHE ECHARTS — GRAFIK 3 (KURVA SENSITIVITAS PARAMETER b)
+  // =========================================================================
+  useEffect(() => {
+    const el = curveChartElRef.current;
+    if (!el || !data?.sensitivityCurve?.length) return;
+
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
+    curveChartInstRef.current = chart;
+
+    const curve = data.sensitivityCurve;
+    const xLabels = curve.map((d) => `b=${d.b.toFixed(2)}`);
+    const maxY = Math.max(
+      100,
+      ...curve.map((d) => Math.max(d.deviationPct, d.pendekPct, d.sedangPct, d.panjangPct))
+    );
+    const yCeiling = Math.ceil(maxY / 20) * 20;
+
+    const selectedLabel = xLabels[activeBIdx] || "b=0.50";
+    const optPoint = curve.find((d) => d.b === 0.5) || curve[2];
+
+    const option = {
+      animationDuration: 750,
+      animationEasing: "cubicOut",
+      textStyle: {
+        fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
+      },
+      toolbox: {
+        right: 6,
+        top: -4,
+        itemSize: 13,
+        feature: {
+          saveAsImage: {
+            title: "Unduh PNG",
+            name: "gambar7_kurva_sensitivitas_b",
+            pixelRatio: 2,
+            backgroundColor: "#FFFFFF",
+          },
+        },
+        iconStyle: {
+          borderColor: "#78716C",
+        },
+        emphasis: {
+          iconStyle: {
+            borderColor: "#9F1239",
+          },
+        },
+      },
+      legend: {
+        top: 2,
+        left: 0,
+        itemWidth: 16,
+        itemHeight: 10,
+        itemGap: 12,
+        textStyle: {
+          color: "#1C1917",
+          fontSize: 11,
+          fontWeight: 600,
+        },
+      },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: {
+          type: "line",
+          lineStyle: {
+            color: "#9F1239",
+            width: 1.4,
+            type: "dashed",
+          },
+        },
+        backgroundColor: "rgba(255, 255, 255, 0.97)",
+        borderColor: "#E7E5E4",
+        borderWidth: 1,
+        padding: [10, 12],
+        textStyle: {
+          color: "#1C1917",
+          fontSize: 11.5,
+        },
+        extraCssText: "box-shadow: 0 10px 25px -5px rgba(28, 25, 23, 0.12); border-radius: 12px;",
+        formatter: (params) => {
+          if (!Array.isArray(params) || !params.length) return "";
+          const idx = params[0].dataIndex;
+          const pt = curve[idx];
+          const isOpt = pt?.b === 0.5;
+          const rows = params
+            .map(
+              (p) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px;">
+                <span style="display:inline-flex;align-items:center;gap:6px;">
+                  <span style="width:8px;height:8px;border-radius:99px;background:${p.color};display:inline-block;"></span>
+                  <span style="color:#44403C;font-weight:500;">${p.seriesName}</span>
+                </span>
+                <span style="font-family:var(--font-mono),monospace;font-weight:700;color:${p.color};">
+                  ${p.value}%
+                </span>
+              </div>
+            `
+            )
+            .join("");
+
+          return `
+            <div style="min-width:210px;">
+              <div style="font-weight:700;color:#1C1917;border-bottom:1px solid #F5F5F4;padding-bottom:4px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span>Parameter b = ${pt.b.toFixed(2)}</span>
+                ${
+                  isOpt
+                    ? `<span style="background:#1B9E77;color:#fff;font-size:9.5px;padding:1px 6px;border-radius:6px;">Optimal</span>`
+                    : `<span style="color:#78716C;font-size:10px;">Klik untuk kunci</span>`
+                }
+              </div>
+              ${rows}
+              <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #E7E5E4;display:flex;justify-content:space-between;font-size:11px;">
+                <span style="color:#57534E;">Proporsi Klaster Loyal</span>
+                <span style="font-family:var(--font-mono),monospace;font-weight:700;color:${CLUSTER_STYLE[1].color};">${pt.loyalPct}%</span>
+              </div>
+            </div>
+          `;
+        },
+      },
+      grid: {
+        top: 52,
+        right: 22,
+        bottom: 34,
+        left: 44,
+      },
+      xAxis: {
+        type: "category",
+        boundaryGap: false,
+        data: xLabels,
+        axisLine: { lineStyle: { color: "#D6D3D1" } },
+        axisTick: { show: false },
+        axisLabel: {
+          margin: 12,
+          formatter: (val) => (val === selectedLabel ? `{active|${val}}` : `{normal|${val}}`),
+          rich: {
+            active: {
+              color: "#9F1239",
+              fontWeight: 700,
+              fontSize: 11,
+              fontFamily: "var(--font-mono), monospace",
+            },
+            normal: {
+              color: "#57534E",
+              fontWeight: 500,
+              fontSize: 11,
+              fontFamily: "var(--font-mono), monospace",
+            },
+          },
+        },
+      },
+      yAxis: {
+        type: "value",
+        min: 0,
+        max: yCeiling,
+        axisLabel: {
+          color: "#57534E",
+          fontSize: 10.5,
+          formatter: "{value}%",
+        },
+        splitLine: {
+          lineStyle: {
+            color: "#E7E5E4",
+            type: "dashed",
+          },
+        },
+      },
+      series: [
+        {
+          name: "Pendek (%)",
+          type: "line",
+          symbol: "circle",
+          symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 11 : 7),
+          smooth: 0.14,
+          data: curve.map((d) => d.pendekPct),
+          itemStyle: {
+            color: CURVE_COLORS.pendek,
+            borderColor: "#FFFFFF",
+            borderWidth: 1.8,
+          },
+          lineStyle: { width: 2.5, color: CURVE_COLORS.pendek },
+          emphasis: { scale: 1.35 },
+        },
+        {
+          name: "Sedang (%)",
+          type: "line",
+          symbol: "rect",
+          symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 11 : 7),
+          smooth: 0.14,
+          data: curve.map((d) => d.sedangPct),
+          itemStyle: {
+            color: CURVE_COLORS.sedang,
+            borderColor: "#FFFFFF",
+            borderWidth: 1.8,
+          },
+          lineStyle: { width: 2.5, color: CURVE_COLORS.sedang },
+          emphasis: { scale: 1.35 },
+        },
+        {
+          name: "Panjang (%)",
+          type: "line",
+          symbol: "triangle",
+          symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 12 : 8),
+          smooth: 0.14,
+          data: curve.map((d) => d.panjangPct),
+          itemStyle: {
+            color: CURVE_COLORS.panjang,
+            borderColor: "#FFFFFF",
+            borderWidth: 1.6,
+          },
+          lineStyle: { width: 2.5, color: CURVE_COLORS.panjang },
+          emphasis: { scale: 1.35 },
+        },
+        {
+          name: "Total Deviasi Bias (%)",
+          type: "line",
+          symbol: "diamond",
+          symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 13 : 9),
+          smooth: 0.14,
+          data: curve.map((d) => d.deviationPct),
+          itemStyle: {
+            color: CURVE_COLORS.deviation,
+            borderColor: "#FFFFFF",
+            borderWidth: 1.8,
+          },
+          lineStyle: {
+            width: 2.8,
+            type: "dashed",
+            color: CURVE_COLORS.deviation,
+          },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: "rgba(217, 95, 2, 0.14)" },
+              { offset: 1, color: "rgba(217, 95, 2, 0.01)" },
+            ]),
+          },
+          emphasis: { scale: 1.35 },
+          markPoint: {
+            symbol: "pin",
+            symbolSize: 38,
+            itemStyle: {
+              color: "#1B9E77",
+              borderColor: "#FFFFFF",
+              borderWidth: 1.5,
+            },
+            label: {
+              color: "#FFFFFF",
+              fontSize: 9,
+              fontWeight: 700,
+              formatter: "Min",
+            },
+            data: [{ coord: ["b=0.50", optPoint.deviationPct] }],
+          },
+          markLine: {
+            silent: true,
+            symbol: ["none", "none"],
+            data: [
+              {
+                xAxis: "b=0.50",
+                lineStyle: { color: "#1B9E77", width: 1.6, type: "dotted" },
+                label: {
+                  show: true,
+                  formatter: "Titik Keseimbangan (b=0,50)",
+                  color: "#1B9E77",
+                  fontSize: 10,
+                  fontWeight: 700,
+                  backgroundColor: "#ECFDF5",
+                  padding: [3, 7],
+                  borderRadius: 6,
+                  distance: 6,
+                },
+              },
+              ...(selectedLabel !== "b=0.50"
+                ? [
+                    {
+                      xAxis: selectedLabel,
+                      lineStyle: { color: "#9F1239", width: 1.4, type: "dashed" },
+                      label: {
+                        show: true,
+                        formatter: `Aktif (${selectedLabel})`,
+                        color: "#9F1239",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        backgroundColor: "#FFF1F2",
+                        padding: [2, 6],
+                        borderRadius: 6,
+                        distance: 6,
+                      },
+                    },
+                  ]
+                : []),
+            ],
+          },
+        },
+      ],
+    };
+
+    chart.setOption(option, true);
+
+    const handleSeriesClick = (params) => {
+      if (typeof params.dataIndex === "number") {
+        setSweepPlaying(false);
+        setActiveBIdx(params.dataIndex);
+      }
+    };
+    const handleZrClick = (event) => {
+      const pointInPixel = [event.offsetX, event.offsetY];
+      if (chart.containPixel("grid", pointInPixel)) {
+        const pointInGrid = chart.convertFromPixel({ seriesIndex: 0 }, pointInPixel);
+        if (Array.isArray(pointInGrid) && typeof pointInGrid[0] === "number") {
+          const idx = Math.max(0, Math.min(curve.length - 1, Math.round(pointInGrid[0])));
+          setSweepPlaying(false);
+          setActiveBIdx(idx);
+        }
+      }
+    };
+
+    chart.off("click");
+    chart.on("click", handleSeriesClick);
+    const zr = chart.getZr();
+    zr.off("click");
+    zr.on("click", handleZrClick);
+
+    const ro = new ResizeObserver(() => {
+      chart.resize();
+    });
+    ro.observe(el);
+
+    return () => {
+      ro.disconnect();
+      chart.off("click", handleSeriesClick);
+      zr.off("click", handleZrClick);
+    };
+  }, [data, activeBIdx]);
+
+  // Cleanup kedua instance ECharts saat komponen unmount
+  useEffect(() => {
+    return () => {
+      lengthChartInstRef.current?.dispose();
+      curveChartInstRef.current?.dispose();
+    };
+  }, []);
+
+  // =========================================================================
+  // 4. ANIME.JS — ANIMASI STAGGER KARTU MODEL (GRAFIK 2)
+  // =========================================================================
+  useEffect(() => {
+    if (!modelCardsWrapRef.current || !data) return;
+    const cards = modelCardsWrapRef.current.querySelectorAll(".anime-model-card");
+    anime.remove(cards);
+    anime({
+      targets: cards,
+      translateY: [10, 0],
+      opacity: [0.4, 1],
+      scale: [0.97, 1],
+      delay: anime.stagger(70),
+      duration: 480,
+      easing: "easeOutExpo",
+    });
+  }, [data, lengthChartMode]);
+
+  // =========================================================================
+  // 5. ANIME.JS — TWEEN ANGKA & PROGRESS BAR SCORECARD (GRAFIK 3)
+  // =========================================================================
+  useEffect(() => {
+    if (!activePoint) return;
+
+    const animObj = { ...prevMetricsRef.current };
+    const target = {
+      deviation: Number(activePoint.deviationPct) || 0,
+      pendek: Number(activePoint.pendekPct) || 0,
+      sedang: Number(activePoint.sedangPct) || 0,
+      panjang: Number(activePoint.panjangPct) || 0,
+      loyal: Number(activePoint.loyalPct) || 0,
+    };
+
+    const numAnim = anime({
+      targets: animObj,
+      deviation: target.deviation,
+      pendek: target.pendek,
+      sedang: target.sedang,
+      panjang: target.panjang,
+      loyal: target.loyal,
+      duration: 560,
+      easing: "easeOutExpo",
+      update: () => {
+        setDisplayMetrics({
+          deviation: Number(animObj.deviation.toFixed(2)),
+          pendek: Math.round(animObj.pendek),
+          sedang: Math.round(animObj.sedang),
+          panjang: Math.round(animObj.panjang),
+          loyal: Math.round(animObj.loyal),
+        });
+      },
+      complete: () => {
+        prevMetricsRef.current = target;
+      },
+    });
+
+    if (detailCardsWrapRef.current) {
+      const tiles = detailCardsWrapRef.current.querySelectorAll(".anime-metric-tile");
+      anime.remove(tiles);
+      anime({
+        targets: tiles,
+        scale: [0.95, 1],
+        translateY: [6, 0],
+        delay: anime.stagger(45),
+        duration: 420,
+        easing: "easeOutBack",
+      });
+    }
+
+    if (activePoint.b === 0.5 && optimalBadgeRef.current) {
+      anime.remove(optimalBadgeRef.current);
+      anime({
+        targets: optimalBadgeRef.current,
+        scale: [0.75, 1.06, 1],
+        duration: 520,
+        easing: "easeOutElastic(1, .6)",
+      });
+    }
+
+    return () => {
+      numAnim.pause();
+    };
+  }, [activePoint]);
+
+  // Handler Fokus Kartu Model (Sinkron ECharts + Anime.js pulse)
+  const handleToggleModelFocus = (modelKey, event) => {
+    setFocusedModel((prev) => (prev === modelKey ? null : modelKey));
+    if (event?.currentTarget) {
+      anime.remove(event.currentTarget);
+      anime({
+        targets: event.currentTarget,
+        scale: [0.96, 1.02, 1],
+        duration: 340,
+        easing: "easeOutQuad",
+      });
+    }
+  };
+
+  // Pointer handlers 3D Scatter
   const handlePointerDown = (e) => {
     dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
     setAutoRotate(false);
@@ -345,8 +1118,8 @@ export default function AnalyticsPanel() {
           <div className="h-[380px] w-full rounded-xl skeleton-shimmer" />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bento-card p-5 h-80 skeleton-shimmer" />
-          <div className="bento-card p-5 h-80 skeleton-shimmer" />
+          <div className="bento-card p-5 h-96 skeleton-shimmer" />
+          <div className="bento-card p-5 h-96 skeleton-shimmer" />
         </div>
       </div>
     );
@@ -367,83 +1140,6 @@ export default function AnalyticsPanel() {
       </div>
     );
   }
-
-  const bm25Opt = data.sensitivityCurve.find((x) => x.b === 0.5) || data.sensitivityCurve[2];
-  const bm25Base = data.sensitivityCurve.find((x) => x.b === 0.75) || data.sensitivityCurve[3];
-  const activePoint = data.sensitivityCurve[activeBIdx] || bm25Opt;
-
-  const modelSeries = [
-    {
-      key: "baseline",
-      label: "Baseline Korpus",
-      color: MODEL_COLORS.baseline,
-      Pendek: data.baseline.Pendek,
-      Sedang: data.baseline.Sedang,
-      Panjang: data.baseline.Panjang,
-      dev: 0,
-      loyal: 25.92,
-    },
-    {
-      key: "tfidf",
-      label: "TF-IDF + Cosine",
-      color: MODEL_COLORS.tfidf,
-      Pendek: data.tfidfAgg.pendekPct,
-      Sedang: data.tfidfAgg.sedangPct,
-      Panjang: data.tfidfAgg.panjangPct,
-      dev: data.tfidfAgg.deviationPct,
-      loyal: data.tfidfAgg.loyalPct,
-    },
-    {
-      key: "bm25_75",
-      label: "BM25 (b=0.75)",
-      color: MODEL_COLORS.bm25_75,
-      Pendek: bm25Base.pendekPct,
-      Sedang: bm25Base.sedangPct,
-      Panjang: bm25Base.panjangPct,
-      dev: bm25Base.deviationPct,
-      loyal: bm25Base.loyalPct,
-    },
-    {
-      key: "bm25_50",
-      label: "BM25 (b=0.50)*",
-      color: MODEL_COLORS.bm25_50,
-      Pendek: bm25Opt.pendekPct,
-      Sedang: bm25Opt.sedangPct,
-      Panjang: bm25Opt.panjangPct,
-      dev: bm25Opt.deviationPct,
-      loyal: bm25Opt.loyalPct,
-    },
-  ];
-
-  const g2W = 560;
-  const g2H = 260;
-  const g2Pad = { top: 24, right: 16, bottom: 40, left: 40 };
-  const g2PlotW = g2W - g2Pad.left - g2Pad.right;
-  const g2PlotH = g2H - g2Pad.top - g2Pad.bottom;
-  const categories = [
-    { id: "Pendek", sub: "(≤14 tok)" },
-    { id: "Sedang", sub: "(15–28 tok)" },
-    { id: "Panjang", sub: "(>28 tok)" },
-  ];
-
-  const svgW = 560;
-  const svgH = 260;
-  const pad = { top: 24, right: 24, bottom: 36, left: 44 };
-  const plotW = svgW - pad.left - pad.right;
-  const plotH = svgH - pad.top - pad.bottom;
-  const maxY = Math.max(
-    100,
-    ...data.sensitivityCurve.map((d) => Math.max(d.deviationPct, d.pendekPct, d.sedangPct, d.panjangPct))
-  );
-  const yCeiling = Math.ceil(maxY / 20) * 20;
-
-  const xPos = (idx) => pad.left + (idx / (data.sensitivityCurve.length - 1)) * plotW;
-  const yPos = (val) => pad.top + plotH - (val / yCeiling) * plotH;
-
-  const buildPath = (key) =>
-    data.sensitivityCurve
-      .map((d, i) => `${i === 0 ? "M" : "L"} ${xPos(i).toFixed(1)} ${yPos(d[key]).toFixed(1)}`)
-      .join(" ");
 
   return (
     <div className="space-y-4">
@@ -619,10 +1315,10 @@ export default function AnalyticsPanel() {
         </div>
       </div>
 
-      {/* SECTION 2 & 3: GRAFIK 6 (LENGTH BIAS) & GRAFIK 7 (KURVA SENSITIVITAS b) */}
+      {/* SECTION 2 & 3: APACHE ECHARTS + ANIME.JS (GAMBAR 6 & GAMBAR 7 ARTIKEL JDMSI) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* GRAFIK 2: Sebaran Kategori Panjang Dokumen (Selaras Gambar 6 Artikel JDMSI) */}
-        <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        {/* GRAFIK 2: Sebaran Kategori Panjang Dokumen (ECharts Grouped / Diverging Bar) */}
+        <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm sm:text-base font-bold text-[#1C1917] flex items-center gap-2">
@@ -630,7 +1326,7 @@ export default function AnalyticsPanel() {
                 Sebaran Kategori Panjang Dokumen Top-10
               </h2>
               <p className="text-xs text-[#57534E] mt-0.5">
-                Agregat 10 kueri uji terhadap Baseline Korpus (3.291 profil).
+                Arahkan kursor untuk rincian deviasi, klik legenda atau kartu model di bawah untuk fokus seri.
               </p>
             </div>
 
@@ -638,7 +1334,7 @@ export default function AnalyticsPanel() {
               <button
                 type="button"
                 onClick={() => setLengthChartMode("article")}
-                className={`px-2 py-1 rounded-md font-semibold transition ${
+                className={`px-2.5 py-1 rounded-md font-semibold transition ${
                   lengthChartMode === "article"
                     ? "bg-white text-[#9F1239] shadow-sm"
                     : "text-[#57534E] hover:text-[#1C1917]"
@@ -649,7 +1345,7 @@ export default function AnalyticsPanel() {
               <button
                 type="button"
                 onClick={() => setLengthChartMode("deviation")}
-                className={`px-2 py-1 rounded-md font-semibold transition ${
+                className={`px-2.5 py-1 rounded-md font-semibold transition ${
                   lengthChartMode === "deviation"
                     ? "bg-white text-[#9F1239] shadow-sm"
                     : "text-[#57534E] hover:text-[#1C1917]"
@@ -660,347 +1356,157 @@ export default function AnalyticsPanel() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 text-[11px] font-medium text-[#1C1917]">
-            {modelSeries.map((m) => (
-              <span key={m.key} className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-2.5 rounded-sm inline-block" style={{ backgroundColor: m.color }} />
-                {m.label}
-              </span>
-            ))}
-          </div>
+          {/* Kanvas Apache ECharts */}
+          <div ref={lengthChartElRef} className="w-full h-[300px] sm:h-[320px]" />
 
-          {lengthChartMode === "article" ? (
-            <div className="w-full overflow-x-auto">
-              <svg viewBox={`0 0 ${g2W} ${g2H}`} className="w-full h-auto">
-                {[0, 20, 40, 60, 80, 100].map((tick) => {
-                  const y = g2Pad.top + g2PlotH - (tick / 100) * g2PlotH;
-                  return (
-                    <g key={tick}>
-                      <line
-                        x1={g2Pad.left}
-                        y1={y}
-                        x2={g2W - g2Pad.right}
-                        y2={y}
-                        stroke="#E7E5E4"
-                        strokeDasharray="3 3"
-                      />
-                      <text x={g2Pad.left - 8} y={y + 3} textAnchor="end" fontSize="10" fill="#57534E">
-                        {tick}%
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {categories.map((cat, ci) => {
-                  const groupW = g2PlotW / categories.length;
-                  const groupX = g2Pad.left + ci * groupW;
-                  const barW = Math.min(28, (groupW - 28) / modelSeries.length);
-                  const totalBarsW = barW * modelSeries.length;
-                  const startX = groupX + (groupW - totalBarsW) / 2;
-
-                  return (
-                    <g key={cat.id}>
-                      {modelSeries.map((m, mi) => {
-                        const val = m[cat.id];
-                        const barH = (val / 100) * g2PlotH;
-                        const bx = startX + mi * barW;
-                        const by = g2Pad.top + g2PlotH - barH;
-                        return (
-                          <g key={m.key}>
-                            <rect
-                              x={bx}
-                              y={by}
-                              width={barW - 2}
-                              height={Math.max(2, barH)}
-                              fill={m.color}
-                              rx={2}
-                            />
-                            <text
-                              x={bx + (barW - 2) / 2}
-                              y={by - 4}
-                              textAnchor="middle"
-                              fontSize="8.5"
-                              fontWeight="600"
-                              fill="#1C1917"
-                            >
-                              {val.toFixed(1)}%
-                            </text>
-                          </g>
-                        );
-                      })}
-                      <text
-                        x={groupX + groupW / 2}
-                        y={g2H - 20}
-                        textAnchor="middle"
-                        fontSize="11"
-                        fontWeight="700"
-                        fill="#1C1917"
-                      >
-                        {cat.id}
-                      </text>
-                      <text
-                        x={groupX + groupW / 2}
-                        y={g2H - 7}
-                        textAnchor="middle"
-                        fontSize="9.5"
-                        fill="#57534E"
-                      >
-                        {cat.sub}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {modelSeries
-                .filter((m) => m.key !== "baseline")
-                .map((m) => (
-                  <div key={m.key} className="p-3 rounded-xl border border-stone-200/80 bg-[#FAF9F6] space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#1C1917] flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: m.color }} />
-                        {m.label}
-                      </span>
-                      <span
-                        className="font-mono font-bold text-[11px] px-2 py-0.5 rounded-md text-white"
-                        style={{ backgroundColor: m.color }}
-                      >
-                        Total Deviasi: {m.dev}% • Loyal {m.loyal}%
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-[11px] font-mono tabular-nums">
-                      {["Pendek", "Sedang", "Panjang"].map((cat) => {
-                        const diff = Number((m[cat] - data.baseline[cat]).toFixed(2));
-                        const sign = diff > 0 ? "+" : "";
-                        return (
-                          <div key={cat} className="bg-white border border-stone-200/80 rounded-lg px-2.5 py-1.5">
-                            <span className="font-sans text-[10px] text-[#57534E] block">{cat}</span>
-                            <span className={`font-bold ${Math.abs(diff) <= 7 ? "text-[#1B9E77]" : "text-[#D95F02]"}`}>
-                              {sign}{diff}%
-                            </span>
-                            <span className="text-[10px] text-[#57534E] block">({m[cat]}%)</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-
-          <div className="grid grid-cols-3 gap-2 text-center text-[11px] pt-1">
+          {/* Kartu Ringkasan Interaktif (Sinkron ECharts Focus + Anime.js Stagger) */}
+          <div ref={modelCardsWrapRef} className="grid grid-cols-3 gap-2 text-center text-[11px] pt-1">
             {modelSeries
               .filter((m) => m.key !== "baseline")
-              .map((m) => (
-                <div key={m.key} className="bg-[#FAF9F6] border border-stone-200/90 rounded-xl p-2">
-                  <span className="block font-semibold text-[#57534E] truncate">{m.label}</span>
-                  <span className="font-mono font-extrabold text-sm" style={{ color: m.color }}>
-                    {m.dev}%
-                  </span>
-                  <span className="block text-[10px] text-[#57534E] font-mono">Loyal {m.loyal}%</span>
-                </div>
-              ))}
+              .map((m) => {
+                const isFocused = focusedModel === m.key;
+                return (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={(e) => handleToggleModelFocus(m.key, e)}
+                    className={`anime-model-card text-center rounded-xl p-2.5 border transition cursor-pointer ${
+                      isFocused
+                        ? "bg-white shadow-sm ring-1 ring-offset-1"
+                        : "bg-[#FAF9F6] border-stone-200/90 hover:bg-white hover:border-stone-300"
+                    }`}
+                    style={
+                      isFocused
+                        ? { borderColor: m.color, ["--tw-ring-color"]: m.color }
+                        : undefined
+                    }
+                    title="Klik untuk menyorot / melepas fokus model pada grafik"
+                  >
+                    <span className="flex items-center justify-center gap-1.5 font-semibold text-[#57534E] truncate">
+                      <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: m.color }} />
+                      <span className="truncate">{m.label}</span>
+                    </span>
+                    <span className="block font-mono font-extrabold text-sm mt-0.5 tabular-nums" style={{ color: m.color }}>
+                      {m.dev}%
+                    </span>
+                    <span className="block text-[10px] text-[#57534E] font-mono">
+                      Loyal {m.loyal}%
+                    </span>
+                  </button>
+                );
+              })}
           </div>
         </div>
 
-        {/* GRAFIK 3: Kurva Sensitivitas Parameter b (Selaras Gambar 7 Artikel JDMSI) */}
-        <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-4">
-          <div>
-            <h2 className="text-sm sm:text-base font-bold text-[#1C1917] flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#9F1239]" />
-              Kurva Sensitivitas Parameter b (k₁ = 1,5)
-            </h2>
-            <p className="text-xs text-[#57534E] mt-0.5">
-              Klik titik pada kurva untuk memeriksa proporsi panjang dokumen & total deviasi pada nilai <i>b</i>.
-            </p>
+        {/* GRAFIK 3: Kurva Sensitivitas Parameter b (ECharts Multi-Series + Anime.js Scorecard) */}
+        <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-[#1C1917] flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-[#9F1239]" />
+                Kurva Sensitivitas Parameter b (k₁ = 1,5)
+              </h2>
+              <p className="text-xs text-[#57534E] mt-0.5">
+                Klik titik kurva atau jalankan simulasi sweep untuk mengamati titik keseimbangan <i>b</i>.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSweepPlaying((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${
+                sweepPlaying
+                  ? "bg-[#9F1239] text-white border-[#9F1239] shadow-sm"
+                  : "bg-white text-[#1C1917] border-stone-200 hover:border-stone-300"
+              }`}
+              title="Jalankan simulasi otomatis pergeseran parameter b dari 0.00 hingga 1.00"
+            >
+              {sweepPlaying ? <Pause className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5 text-[#9F1239]" />}
+              {sweepPlaying ? "Hentikan Sweep" : "Simulasi Sweep b"}
+            </button>
           </div>
 
-          <div className="flex flex-wrap gap-3 text-[11px] font-medium text-[#1C1917]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: CURVE_COLORS.pendek }} />
-              Pendek (%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-none inline-block" style={{ backgroundColor: CURVE_COLORS.sedang }} />
-              Sedang (%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="w-0 h-0 inline-block border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-b-[9px]"
-                style={{ borderBottomColor: CURVE_COLORS.panjang }}
-              />
-              Panjang (%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rotate-45 inline-block" style={{ backgroundColor: CURVE_COLORS.deviation }} />
-              Total Deviasi Bias (%)
-            </span>
+          {/* Kanvas Apache ECharts */}
+          <div ref={curveChartElRef} className="w-full h-[270px] sm:h-[290px]" />
+
+          {/* Pemilih Cepat Nilai b */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 bg-stone-50 border border-stone-200/80 rounded-xl p-1.5">
+            {data.sensitivityCurve.map((pt, idx) => {
+              const active = idx === activeBIdx;
+              const isOpt = pt.b === 0.5;
+              return (
+                <button
+                  key={pt.b}
+                  type="button"
+                  onClick={() => {
+                    setSweepPlaying(false);
+                    setActiveBIdx(idx);
+                  }}
+                  className={`flex-1 min-w-[54px] py-1 px-1.5 rounded-lg text-[11px] font-mono font-semibold transition ${
+                    active
+                      ? isOpt
+                        ? "bg-[#1B9E77] text-white shadow-sm"
+                        : "bg-[#9F1239] text-white shadow-sm"
+                      : "text-[#57534E] hover:bg-white hover:text-[#1C1917]"
+                  }`}
+                >
+                  b={pt.b.toFixed(2)}
+                  {isOpt ? "*" : ""}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="w-full overflow-x-auto">
-            <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto">
-              <rect
-                x={xPos(2) - 24}
-                y={pad.top}
-                width={48}
-                height={plotH}
-                fill="#ECFDF5"
-                rx={6}
-              />
-              <line
-                x1={xPos(2)}
-                y1={pad.top}
-                x2={xPos(2)}
-                y2={pad.top + plotH}
-                stroke="#44403C"
-                strokeWidth="1.5"
-                strokeDasharray="2 3"
-              />
-              <text
-                x={xPos(2)}
-                y={pad.top - 7}
-                textAnchor="middle"
-                fontSize="10"
-                fontWeight="700"
-                fill="#1B9E77"
-              >
-                Titik Keseimbangan (b=0,50)
-              </text>
-
-              {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
-                const val = Math.round(yCeiling * frac);
-                const y = yPos(val);
-                return (
-                  <g key={frac}>
-                    <line
-                      x1={pad.left}
-                      y1={y}
-                      x2={svgW - pad.right}
-                      y2={y}
-                      stroke="#E7E5E4"
-                      strokeDasharray="3 3"
-                    />
-                    <text x={pad.left - 8} y={y + 3} textAnchor="end" fontSize="10" fill="#57534E">
-                      {val}%
-                    </text>
-                  </g>
-                );
-              })}
-
-              <path d={buildPath("pendekPct")} fill="none" stroke={CURVE_COLORS.pendek} strokeWidth="2.5" />
-              <path d={buildPath("sedangPct")} fill="none" stroke={CURVE_COLORS.sedang} strokeWidth="2.5" />
-              <path d={buildPath("panjangPct")} fill="none" stroke={CURVE_COLORS.panjang} strokeWidth="2.5" />
-              <path
-                d={buildPath("deviationPct")}
-                fill="none"
-                stroke={CURVE_COLORS.deviation}
-                strokeWidth="2.6"
-                strokeDasharray="6 3"
-              />
-
-              {data.sensitivityCurve.map((pt, idx) => {
-                const cx = xPos(idx);
-                const isSelected = idx === activeBIdx;
-                const yP = yPos(pt.pendekPct);
-                const yS = yPos(pt.sedangPct);
-                const yPj = yPos(pt.panjangPct);
-                const yD = yPos(pt.deviationPct);
-
-                return (
-                  <g key={pt.b} onClick={() => setActiveBIdx(idx)} className="cursor-pointer">
-                    {isSelected && (
-                      <line
-                        x1={cx}
-                        y1={pad.top}
-                        x2={cx}
-                        y2={pad.top + plotH}
-                        stroke="#9F1239"
-                        strokeWidth="1.2"
-                        strokeDasharray="3 2"
-                      />
-                    )}
-                    <circle
-                      cx={cx}
-                      cy={yP}
-                      r={isSelected ? 5.5 : 4}
-                      fill={CURVE_COLORS.pendek}
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                    />
-                    <rect
-                      x={cx - (isSelected ? 5 : 3.5)}
-                      y={yS - (isSelected ? 5 : 3.5)}
-                      width={isSelected ? 10 : 7}
-                      height={isSelected ? 10 : 7}
-                      fill={CURVE_COLORS.sedang}
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                    />
-                    <polygon
-                      points={`${cx},${yPj - (isSelected ? 6 : 4.5)} ${cx - (isSelected ? 5.5 : 4)},${yPj + (isSelected ? 4.5 : 3.5)} ${cx + (isSelected ? 5.5 : 4)},${yPj + (isSelected ? 4.5 : 3.5)}`}
-                      fill={CURVE_COLORS.panjang}
-                      stroke="#ffffff"
-                      strokeWidth="1.4"
-                    />
-                    <polygon
-                      points={`${cx},${yD - (isSelected ? 6.5 : 5)} ${cx + (isSelected ? 6.5 : 5)},${yD} ${cx},${yD + (isSelected ? 6.5 : 5)} ${cx - (isSelected ? 6.5 : 5)},${yD}`}
-                      fill={CURVE_COLORS.deviation}
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                    />
-
-                    <text
-                      x={cx}
-                      y={svgH - 12}
-                      textAnchor="middle"
-                      fontSize="11"
-                      fontWeight={isSelected ? "700" : "500"}
-                      fill={isSelected ? "#9F1239" : "#57534E"}
+          {/* Scorecard Detail Teranimasi Anime.js */}
+          {activePoint && (
+            <div className="bg-[#FAF9F6] border border-stone-200/90 rounded-xl p-3 text-xs">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-bold text-[#1C1917] inline-flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-[#9F1239]" />
+                  Detail Titik b = {activePoint.b.toFixed(2)}
+                  {activePoint.b === 0.5 && (
+                    <span
+                      ref={optimalBadgeRef}
+                      className="px-1.5 py-0.5 rounded bg-[#1B9E77] text-white text-[10px] font-semibold"
                     >
-                      b={pt.b.toFixed(2)}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
+                      Optimal Artikel
+                    </span>
+                  )}
+                </span>
+                <span className="font-mono font-bold tabular-nums" style={{ color: CURVE_COLORS.deviation }}>
+                  Deviasi: {displayMetrics.deviation.toFixed(2)}%
+                </span>
+              </div>
 
-          <div className="bg-[#FAF9F6] border border-stone-200/90 rounded-xl p-3 text-xs">
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-bold text-[#1C1917] inline-flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-[#9F1239]" />
-                Detail Titik b = {activePoint.b.toFixed(2)}
-                {activePoint.b === 0.5 && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#1B9E77] text-white text-[10px]">
-                    Optimal Artikel
-                  </span>
-                )}
-              </span>
-              <span className="font-mono font-bold" style={{ color: CURVE_COLORS.deviation }}>
-                Deviasi: {activePoint.deviationPct}%
-              </span>
-            </div>
-            <div className="grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
-              <div className="bg-white border border-stone-200/80 rounded-lg py-1.5">
-                <p className="text-[10px] font-sans text-[#57534E]">Pendek</p>
-                <p className="font-bold" style={{ color: CURVE_COLORS.pendek }}>{activePoint.pendekPct}%</p>
-              </div>
-              <div className="bg-white border border-stone-200/80 rounded-lg py-1.5">
-                <p className="text-[10px] font-sans text-[#57534E]">Sedang</p>
-                <p className="font-bold" style={{ color: CURVE_COLORS.sedang }}>{activePoint.sedangPct}%</p>
-              </div>
-              <div className="bg-white border border-stone-200/80 rounded-lg py-1.5">
-                <p className="text-[10px] font-sans text-[#57534E]">Panjang</p>
-                <p className="font-bold" style={{ color: CURVE_COLORS.panjang }}>{activePoint.panjangPct}%</p>
-              </div>
-              <div className="bg-white border border-stone-200/80 rounded-lg py-1.5">
-                <p className="text-[10px] font-sans text-[#57534E]">Klaster Loyal</p>
-                <p className="font-bold" style={{ color: CLUSTER_STYLE[1].color }}>{activePoint.loyalPct}%</p>
+              <div ref={detailCardsWrapRef} className="grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
+                {[
+                  { label: "Pendek", val: displayMetrics.pendek, raw: activePoint.pendekPct, color: CURVE_COLORS.pendek },
+                  { label: "Sedang", val: displayMetrics.sedang, raw: activePoint.sedangPct, color: CURVE_COLORS.sedang },
+                  { label: "Panjang", val: displayMetrics.panjang, raw: activePoint.panjangPct, color: CURVE_COLORS.panjang },
+                  { label: "Klaster Loyal", val: displayMetrics.loyal, raw: activePoint.loyalPct, color: CLUSTER_STYLE[1].color },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="anime-metric-tile bg-white border border-stone-200/80 rounded-lg px-2 py-1.5"
+                  >
+                    <p className="text-[10px] font-sans text-[#57534E] truncate">{item.label}</p>
+                    <p className="font-bold text-xs sm:text-sm" style={{ color: item.color }}>
+                      {item.val}%
+                    </p>
+                    <div className="w-full h-1 bg-stone-100 rounded-full overflow-hidden mt-1">
+                      <div
+                        className="h-full rounded-full transition-all duration-500 ease-out"
+                        style={{
+                          width: `${Math.min(100, Math.max(0, item.raw))}%`,
+                          backgroundColor: item.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>
