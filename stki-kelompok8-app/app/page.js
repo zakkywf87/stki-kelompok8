@@ -24,8 +24,10 @@ import {
   Filter,
   Tag,
   Layers,
+  Sigma,
 } from "lucide-react";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
+import FormulaModal from "@/components/FormulaModal";
 
 const PREFIX_META = {
   brand: { label: "Merek", badge: "bg-violet-50 text-violet-800 border-violet-200" },
@@ -92,6 +94,7 @@ export default function HomePage() {
   const [query, setQuery] = useState("brand_nike");
   const [tokenFilterInput, setTokenFilterInput] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showFormula, setShowFormula] = useState(false);
   const [highlightCluster, setHighlightCluster] = useState(null);
   const [k1, setK1] = useState(1.5);
   const [b, setB] = useState(0.5);
@@ -673,6 +676,14 @@ export default function HomePage() {
                   <X className="w-3 h-3" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setShowFormula(true)}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 transition"
+              >
+                <Sigma className="w-3.5 h-3.5" />
+                Lihat Rumus Matematis (KaTeX)
+              </button>
             </aside>
 
             {/* RIGHT MAIN RESULTS WORKSPACE */}
@@ -1091,6 +1102,8 @@ export default function HomePage() {
           </div>
         )}
       </main>
+          
+      <FormulaModal open={showFormula} onClose={() => setShowFormula(false)} k1={k1} b={b} avgdl={stats?.avgDocLength || 21.27} />
 
       {/* Customer Detail Modal */}
       {selectedCustomer && (
