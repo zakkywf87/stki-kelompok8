@@ -479,7 +479,7 @@ export default function HomePage() {
                 <span className="text-[#9F1239] font-semibold hidden sm:inline">• TF-IDF vs Okapi BM25</span>
               </h1>
               <p className="text-[11px] text-[#57534E] leading-tight">
-                Workbench Interaktif Artikel JDMSI • S1 PTI Universitas Negeri Surabaya
+                Aplikasi Temu Kembali Informasi Profil E-Commerce • S1 PTI Universitas Negeri Surabaya
               </p>
             </div>
           </div>
