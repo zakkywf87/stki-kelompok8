@@ -14,7 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-// Pewarnaan Klaster K-Means disamakan persis dengan Gambar 2 Artikel JDMSI (Matplotlib tab10)
+// Pewarnaan Klaster K-Means (Matplotlib tab10)
 const CLUSTER_STYLE = {
   1: {
     name: "Klaster 1 (Loyal / High-Value)",
@@ -36,7 +36,7 @@ const CLUSTER_STYLE = {
   },
 };
 
-// Pewarnaan Model disamakan persis dengan Gambar 6 Artikel JDMSI
+// Pewarnaan Model Komparasi Panjang Dokumen
 const MODEL_COLORS = {
   baseline: "#7F7F7F",
   tfidf: "#D95F02",
@@ -44,7 +44,7 @@ const MODEL_COLORS = {
   bm25_50: "#1B9E77",
 };
 
-// Pewarnaan Kurva Sensitivitas disamakan persis dengan Gambar 7 Artikel JDMSI
+// Pewarnaan Kurva Sensitivitas Parameter b
 const CURVE_COLORS = {
   pendek: "#E7298A",
   sedang: "#386CB0",
@@ -54,7 +54,7 @@ const CURVE_COLORS = {
 
 const VIEW_PRESETS = [
   { id: "3d", label: "3D Bebas", yaw: 0.65, pitch: 0.42 },
-  { id: "fm", label: "F × M (Artikel)", yaw: 0, pitch: 0 },
+  { id: "fm", label: "Proyeksi F × M", yaw: 0, pitch: 0 },
   { id: "rf", label: "R × F", yaw: -Math.PI / 2, pitch: 0 },
   { id: "rm", label: "R × M", yaw: 0, pitch: Math.PI / 2 },
 ];
@@ -166,7 +166,7 @@ export default function AnalyticsPanel() {
     return () => cancelAnimationFrame(frameId);
   }, [autoRotate, data]);
 
-  // Sweep otomatis parameter b (0.00 -> 1.00) untuk simulasi pengujian dosen
+  // Sweep otomatis parameter b (0.00 -> 1.00)
   useEffect(() => {
     if (!sweepPlaying || !data?.sensitivityCurve?.length) return;
     const timer = setInterval(() => {
@@ -256,7 +256,7 @@ export default function AnalyticsPanel() {
   }, [data, activeBIdx]);
 
   // =========================================================================
-  // 1. RENDER KANVAS 3D RFM K-MEANS (Tetap selaras Gambar 2 Artikel JDMSI)
+  // 1. RENDER KANVAS 3D RFM K-MEANS
   // =========================================================================
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -416,7 +416,7 @@ export default function AnalyticsPanel() {
         feature: {
           saveAsImage: {
             title: "Unduh PNG",
-            name: isArticle ? "gambar6_sebaran_panjang_top10" : "deviasi_panjang_vs_baseline",
+            name: isArticle ? "sebaran_panjang_dokumen_top10" : "deviasi_panjang_vs_baseline",
             pixelRatio: 2,
             backgroundColor: "#FFFFFF",
           },
@@ -654,7 +654,7 @@ export default function AnalyticsPanel() {
         feature: {
           saveAsImage: {
             title: "Unduh PNG",
-            name: "gambar7_kurva_sensitivitas_b",
+            name: "kurva_sensitivitas_parameter_b",
             pixelRatio: 2,
             backgroundColor: "#FFFFFF",
           },
@@ -1143,7 +1143,7 @@ export default function AnalyticsPanel() {
 
   return (
     <div className="space-y-4">
-      {/* SECTION 1: 3D RFM K-MEANS SCATTER PLOT (Selaras Gambar 2 Artikel JDMSI) */}
+      {/* SECTION 1: 3D RFM K-MEANS SCATTER PLOT */}
       <div className="bento-card overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-stone-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
@@ -1315,7 +1315,7 @@ export default function AnalyticsPanel() {
         </div>
       </div>
 
-      {/* SECTION 2 & 3: APACHE ECHARTS + ANIME.JS (GAMBAR 6 & GAMBAR 7 ARTIKEL JDMSI) */}
+      {/* SECTION 2 & 3: APACHE ECHARTS + ANIME.JS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* GRAFIK 2: Sebaran Kategori Panjang Dokumen (ECharts Grouped / Diverging Bar) */}
         <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
@@ -1340,7 +1340,7 @@ export default function AnalyticsPanel() {
                     : "text-[#57534E] hover:text-[#1C1917]"
                 }`}
               >
-                Grafik Artikel
+                Proporsi (%)
               </button>
               <button
                 type="button"
@@ -1469,7 +1469,7 @@ export default function AnalyticsPanel() {
                       ref={optimalBadgeRef}
                       className="px-1.5 py-0.5 rounded bg-[#1B9E77] text-white text-[10px] font-semibold"
                     >
-                      Optimal Artikel
+                      Optimal (b=0,50)
                     </span>
                   )}
                 </span>
