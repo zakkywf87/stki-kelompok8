@@ -28,7 +28,6 @@ import {
   Copy,
   Check,
   AlignJustify,
-  Compass,
 } from "lucide-react";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
 import FormulaModal from "@/components/FormulaModal";
@@ -312,12 +311,10 @@ export default function HomePage() {
     if (next) executeSearch(next, k1, b, topK, true);
   };
 
-  const handleSelectBenchmark = (qStr, customB = null) => {
-    const targetB = customB !== null ? customB : b;
+  const handleSelectBenchmark = (qStr) => {
     setQuery(qStr);
-    if (customB !== null) setB(customB);
     setLengthFilter("all");
-    executeSearch(qStr, k1, targetB, topK, true);
+    executeSearch(qStr, k1, b, topK, true);
   };
 
   const handleResetParams = () => {
@@ -545,7 +542,6 @@ export default function HomePage() {
         {/* Asymmetric Editorial Bento KPI Strip */}
         {stats && (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            {/* Highlight Bento Card: Exaggerated Typographic Hierarchy */}
             <div className="lg:col-span-4 bento-card p-3.5 flex items-center justify-between gap-3 bg-gradient-to-br from-white via-white to-rose-50/40">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E] flex items-center gap-1.5">
@@ -579,7 +575,6 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* 4 Modular Cluster Compartments */}
             <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <button
                 type="button"
@@ -633,10 +628,7 @@ export default function HomePage() {
           </section>
         )}
 
-        {/* TAB 4: VISUALISASI ANALITIK */}
-        {activeTab === "analytics" && <AnalyticsPanel />}
-
-        {/* TAB 1: ACADEMIC PAPER INK WORKBENCH */}
+        {/* TAB: KOMPARASI IR */}
         {activeTab === "search" && (
           <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-4 items-start">
             {/* LEFT STICKY CONTROL RAIL */}
@@ -927,37 +919,19 @@ export default function HomePage() {
 
             {/* RIGHT MAIN SPLIT-SCREEN WORKSPACE */}
             <div className="space-y-3 min-w-0">
-              {/* Bar Uji Cepat Klaim Artikel + Filter Panjang + Latensi + Density */}
-              <div className="bento-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#57534E] inline-flex items-center gap-1 mr-1">
-                    <Compass className="w-3.5 h-3.5 text-[#9F1239]" />
-                    Uji Klaim Artikel:
+              {/* Toolbar Filter Panjang + Kerapatan + Latensi */}
+              <div className="bento-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 text-[11px] text-[#57534E]">
+                  <span className="font-bold text-[#1C1917] inline-flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5 text-[#9F1239]" />
+                    Komparasi Peringkat
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectBenchmark("brand_nike", 0.5)}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-stone-100 hover:bg-rose-50 hover:text-[#9F1239] text-[#1C1917] border border-stone-200/80 transition"
-                  >
-                    1. Bias Pendek (Q01 • b=0.50)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectBenchmark("brand_nike", 0.0)}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-stone-100 hover:bg-rose-50 hover:text-[#9F1239] text-[#1C1917] border border-stone-200/80 transition"
-                  >
-                    2. Tanpa Normalisasi (b=0.00)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("analytics")}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-stone-100 hover:bg-rose-50 hover:text-[#9F1239] text-[#1C1917] border border-stone-200/80 transition"
-                  >
-                    3. Kurva b & 3D K-Means →
-                  </button>
+                  <span className="hidden sm:inline text-stone-300">•</span>
+                  <span className="hidden sm:inline">
+                    Klik baris pelanggan untuk membuka <b className="text-[#1C1917]">Calculation Inspector</b>
+                  </span>
                 </div>
 
-                {/* Micro Controls: Length Filter + Density + Latency */}
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80 text-[11px]">
                     {[
@@ -1064,7 +1038,6 @@ export default function HomePage() {
 
                     return (
                       <div key={panel.key} className={`bento-card overflow-hidden flex flex-col ${panel.cardAccent}`}>
-                        {/* Panel Header */}
                         <div className={`${panel.headerClass} px-4 py-3 flex items-center justify-between gap-2`}>
                           <div className="min-w-0">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
@@ -1079,7 +1052,6 @@ export default function HomePage() {
                           </span>
                         </div>
 
-                        {/* Integrated Length-Bias Distribution Bar */}
                         <div className="px-4 py-2.5 bg-white border-b border-stone-100 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                             <div className="flex items-center gap-3 text-stone-600 tabular-nums">
@@ -1109,7 +1081,6 @@ export default function HomePage() {
                           </div>
                         </div>
 
-                        {/* Scrollable Ranking Table */}
                         <div className="overflow-auto max-h-[540px]">
                           <table className="w-full text-left text-xs">
                             <thead className="bg-stone-50/90 border-b border-stone-200/80 text-[#57534E] sticky top-0 z-10 text-[11px]">
@@ -1250,7 +1221,10 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* TAB 2: DATABASE EXPLORER */}
+        {/* TAB: ANALITIK 3D */}
+        {activeTab === "analytics" && <AnalyticsPanel />}
+
+        {/* TAB: DATABASE EXPLORER */}
         {activeTab === "customers" && (
           <div className="bento-card p-4 space-y-3.5">
             <div className="flex flex-col md:flex-row gap-2.5 justify-between">
@@ -1393,7 +1367,7 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* TAB 3: LIVE SEARCH LOGS */}
+        {/* TAB: RIWAYAT PENCARIAN */}
         {activeTab === "logs" && (
           <div className="bento-card p-4 space-y-3.5">
             <div className="flex items-center justify-between">
@@ -1474,7 +1448,7 @@ export default function HomePage() {
       </main>
 
       {/* Functional Academic Footer */}
-      <footer className="border-t border-stone-200/90 bg-white/75 mt-6">
+      <footer className="mt-auto border-t border-stone-200/90 bg-white/75">
         <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#57534E]">
           <span>Proyek Akhir STKI • Kelompok 8 • S1 Pendidikan Teknologi Informasi, Universitas Negeri Surabaya</span>
           <span className="font-mono">TF-IDF + Cosine vs Okapi BM25 • 3.291 Profil • Supabase PostgreSQL</span>
@@ -1500,7 +1474,6 @@ export default function HomePage() {
             className="drawer-slide-in bg-[#FAF9F6] w-full max-w-xl h-full shadow-2xl border-l border-stone-200 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Drawer Header */}
             <div className="px-5 py-4 bg-white border-b border-stone-200 flex items-start justify-between gap-3">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#9F1239]">
@@ -1538,9 +1511,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Drawer Scrollable Body */}
             <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
-              {/* RFM + Document Length Ratio Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="bg-white p-2.5 rounded-xl border border-stone-200/90">
                   <p className="text-[10px] text-[#57534E]">Recency</p>
@@ -1562,7 +1533,6 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Step-by-Step Mathematical Breakdown Table */}
               {inspectorAudit.breakdown.length > 0 && (
                 <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
                   <div className="px-3.5 py-2.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
@@ -1613,7 +1583,6 @@ export default function HomePage() {
                 </div>
               )}
 
-              {/* Token Weight Heatmap Viewer */}
               <div className="bg-white rounded-xl border border-stone-200 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-bold text-[#1C1917]">
