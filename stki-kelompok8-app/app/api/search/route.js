@@ -18,7 +18,20 @@ export async function POST(request) {
     }
 
     const corpus = await loadCorpusFromSupabase();
+
+    const t0 = performance.now();
     const result = runComparativeSearch(corpus, query, k1, b, topK);
+    const executionMs = Number((performance.now() - t0).toFixed(2));
+
+    // Statistik term aktif untuk Step-by-Step Calculation Inspector (Explainable IR)
+    const termStats = {};
+    for (const term of result.queryTerms || []) {
+      termStats[term] = {
+        df: corpus.dfCounts.get(term) || 0,
+        tfidfIdf: Number((corpus.tfidfIdf.get(term) || 0).toFixed(4)),
+        bm25Idf: Number((corpus.bm25Idf.get(term) || 0).toFixed(4)),
+      };
+    }
 
     // Simpan riwayat pencarian ke tabel search_logs di Supabase (bukti live WRITE ke DB)
     if (saveLog) {
@@ -39,6 +52,12 @@ export async function POST(request) {
     return NextResponse.json({
       query,
       params: { k1, b, topK },
+      executionMs,
+      corpusMeta: {
+        N: corpus.N,
+        avgdl: Number(corpus.avgdl.toFixed(2)),
+      },
+      termStats,
       baselineLengthPct: corpus.stats.baselineLengthPct,
       ...result,
     });
