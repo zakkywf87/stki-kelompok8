@@ -2,12 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Palet Nordic Research (60-30-10) */
+  --bg-canvas: #f6f8fb;
+  --bg-surface: #ffffff;
+  --border-subtle: #e2e8f0;
+  --text-primary: #1e293b;
+  --text-secondary: #64748b;
+  --accent-primary: #1d4ed8;
+  --accent-hover: #1e40af;
+
+  /* Warna Semantik Klaster (WCAG AA) */
+  --cluster-loyal: #0f766e;
+  --cluster-regular: #0369a1;
+  --cluster-risk: #c2410c;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  background-color: #f8fafc;
-  background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px);
-  background-size: 22px 22px;
-  color: #0f172a;
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(circle at 50% -10%, rgba(29, 78, 216, 0.055), transparent 55%),
+    radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  color: var(--text-primary);
 }
 
 code,
@@ -19,6 +41,139 @@ pre,
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Aksesibilitas fokus keyboard (WCAG 2.2 AA) */
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Resonant Stark + Bento Grid Card */
+  .bento-card {
+    background-color: var(--bg-surface);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 1rem;
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 18px -6px rgba(15, 23, 42, 0.05);
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+
+  .bento-card-interactive:hover {
+    border-color: rgba(148, 163, 184, 0.7);
+    box-shadow:
+      0 2px 6px rgba(15, 23, 42, 0.05),
+      0 12px 24px -10px rgba(15, 23, 42, 0.09);
+  }
+
+  /* Frosted Touch Topbar & Overlay */
+  .frosted-bar {
+    background-color: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+  }
+
+  /* Light Skeuomorphism: Tombol Aksi Utama */
+  .btn-tactile-primary {
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    border: 1px solid #1e40af;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.25),
+      0 1px 2px rgba(29, 78, 216, 0.22),
+      0 4px 10px -2px rgba(29, 78, 216, 0.24);
+    transition: all 150ms ease;
+  }
+
+  .btn-tactile-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 2px 4px rgba(29, 78, 216, 0.28),
+      0 6px 14px -3px rgba(29, 78, 216, 0.3);
+  }
+
+  .btn-tactile-primary:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.22);
+  }
+
+  /* Light Skeuomorphism: Tombol Sekunder */
+  .btn-tactile-secondary {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 1px 2px rgba(15, 23, 42, 0.05);
+    transition: all 150ms ease;
+  }
+
+  .btn-tactile-secondary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+    border-color: #94a3b8;
+  }
+
+  .btn-tactile-secondary:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Slider Taktil untuk Parameter BM25 (k1 & b) */
+  .nordic-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    cursor: pointer;
+  }
+
+  .nordic-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+    border: 2px solid #1d4ed8;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+
+  .nordic-range::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.14);
+  }
+
+  .nordic-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+    border: 2px solid #1d4ed8;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+}
+
+/* Animasi Skeleton Shimmer untuk Feedback Loading */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
 }
 
 /* Scrollbar tipis dan bersih untuk tabel internal */
