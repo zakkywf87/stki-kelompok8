@@ -766,6 +766,9 @@ export default function HomePage() {
                     setB(nextB);
                     scheduleDebouncedSearch(query, k1, nextB, topK);
                   }}
+                  style={{
+                    background: `linear-gradient(to right, #9F1239 ${b * 100}%, #E7E5E4 ${b * 100}%)`,
+                  }}
                   className="nordic-range w-full"
                 />
                 <div className="grid grid-cols-4 gap-1.5">
@@ -850,6 +853,9 @@ export default function HomePage() {
                         const nextK1 = Number(e.target.value);
                         setK1(nextK1);
                         scheduleDebouncedSearch(query, nextK1, b, topK);
+                      }}
+                      style={{
+                        background: `linear-gradient(to right, #9F1239 ${((k1 - 0.5) / 2.5) * 100}%, #E7E5E4 ${((k1 - 0.5) / 2.5) * 100}%)`,
                       }}
                       className="nordic-range w-full"
                     />
