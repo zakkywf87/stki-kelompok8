@@ -5,7 +5,6 @@ import {
   RotateCcw,
   Play,
   Pause,
-  RefreshCw,
   Box,
   BarChart3,
   TrendingUp,
@@ -13,9 +12,24 @@ import {
 } from "lucide-react";
 
 const CLUSTER_STYLE = {
-  1: { name: "Klaster 1 (Loyal)", color: "#10b981", pill: "bg-emerald-100 text-emerald-800 border-emerald-300" },
-  2: { name: "Klaster 2 (Reguler)", color: "#3b82f6", pill: "bg-blue-100 text-blue-800 border-blue-300" },
-  3: { name: "Klaster 3 (Berisiko)", color: "#f43f5e", pill: "bg-rose-100 text-rose-800 border-rose-300" },
+  1: {
+    name: "Klaster 1 (Loyal)",
+    color: "#0F766E",
+    canvasColor: "#14B8A6",
+    pill: "bg-teal-50 text-[#0F766E] border-teal-200",
+  },
+  2: {
+    name: "Klaster 2 (Reguler)",
+    color: "#0369A1",
+    canvasColor: "#38BDF8",
+    pill: "bg-sky-50 text-[#0369A1] border-sky-200",
+  },
+  3: {
+    name: "Klaster 3 (Berisiko)",
+    color: "#C2410C",
+    canvasColor: "#FB923C",
+    pill: "bg-orange-50 text-[#C2410C] border-orange-200",
+  },
 };
 
 function project3D(x, y, z, yaw, pitch, width, height, scale) {
@@ -51,7 +65,8 @@ export default function AnalyticsPanel() {
   const [autoRotate, setAutoRotate] = useState(true);
   const [visibleClusters, setVisibleClusters] = useState({ 1: true, 2: true, 3: true });
   const [hoveredPoint, setHoveredPoint] = useState(null);
-  const [activeBIdx, setActiveBIdx] = useState(2);
+
+  const [activeBIdx, setActiveBIdx] = useState(2); // default b = 0.50
 
   const fetchAnalytics = useCallback(async () => {
     setLoading(true);
@@ -113,8 +128,8 @@ export default function AnalyticsPanel() {
     ctx.clearRect(0, 0, width, height);
 
     const bg = ctx.createLinearGradient(0, 0, 0, height);
-    bg.addColorStop(0, "#0f172a");
-    bg.addColorStop(1, "#1e293b");
+    bg.addColorStop(0, "#0F172A");
+    bg.addColorStop(1, "#1E293B");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
@@ -146,9 +161,9 @@ export default function AnalyticsPanel() {
 
     const origin = projCorners[0];
     const axes = [
-      { to: projCorners[1], label: "Recency (Hari)", color: "#fbbf24" },
-      { to: projCorners[3], label: "Frequency (Transaksi)", color: "#38bdf8" },
-      { to: projCorners[4], label: "Monetary (Nilai)", color: "#a78bfa" },
+      { to: projCorners[1], label: "Recency (Hari)", color: "#FBBF24" },
+      { to: projCorners[3], label: "Frequency (Transaksi)", color: "#38BDF8" },
+      { to: projCorners[4], label: "Monetary (Nilai)", color: "#60A5FA" },
     ];
     ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
     for (const ax of axes) {
@@ -173,13 +188,13 @@ export default function AnalyticsPanel() {
     projectedRef.current = projected;
 
     for (const pt of projected) {
-      const alpha = Math.max(0.28, Math.min(0.95, 0.45 + (pt.depth + 1.2) * 0.25));
-      const radius = Math.max(2.3, Math.min(5.2, 3.2 * pt.persp));
+      const alpha = Math.max(0.3, Math.min(0.95, 0.48 + (pt.depth + 1.2) * 0.25));
+      const radius = Math.max(2.4, Math.min(5.2, 3.2 * pt.persp));
       const isHovered = hoveredPoint && hoveredPoint.id === pt.id;
 
       ctx.beginPath();
       ctx.arc(pt.sx, pt.sy, isHovered ? radius + 2.5 : radius, 0, Math.PI * 2);
-      ctx.fillStyle = CLUSTER_STYLE[pt.c]?.color || "#cbd5e1";
+      ctx.fillStyle = CLUSTER_STYLE[pt.c]?.canvasColor || "#cbd5e1";
       ctx.globalAlpha = isHovered ? 1 : alpha;
       ctx.fill();
 
@@ -237,22 +252,28 @@ export default function AnalyticsPanel() {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500 shadow-sm">
-        <RefreshCw className="w-6 h-6 animate-spin text-indigo-600 mx-auto mb-2.5" />
-        Menghitung visualisasi 3D RFM dan kurva sensitivitas 10 kueri uji dari Supabase PostgreSQL...
+      <div className="space-y-4">
+        <div className="bento-card p-5 space-y-4">
+          <div className="h-5 w-72 rounded-lg skeleton-shimmer" />
+          <div className="h-[360px] w-full rounded-xl skeleton-shimmer" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bento-card p-5 h-72 skeleton-shimmer" />
+          <div className="bento-card p-5 h-72 skeleton-shimmer" />
+        </div>
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-sm text-rose-800">
+      <div className="bento-card border-orange-200 bg-orange-50/70 p-5 text-sm text-[#C2410C]">
         <p className="font-semibold">Gagal Memuat Visualisasi Analitik</p>
-        <p className="mt-1">{error}</p>
+        <p className="mt-1 text-xs">{error}</p>
         <button
           type="button"
           onClick={fetchAnalytics}
-          className="mt-3 px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-semibold hover:bg-rose-800"
+          className="btn-tactile-primary mt-3 px-3.5 py-1.5 rounded-xl text-xs font-semibold"
         >
           Coba Lagi
         </button>
@@ -328,16 +349,16 @@ export default function AnalyticsPanel() {
       .join(" ");
 
   return (
-    <div className="space-y-5">
-      {/* 1. Scatter Plot 3D RFM K-Means */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="space-y-4">
+      {/* Section 1: Interactive 3D RFM K-Means Scatter Plot */}
+      <div className="bento-card overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-              <Box className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm sm:text-base font-bold text-[#1E293B] flex items-center gap-2">
+              <Box className="w-4 h-4 text-[#1D4ED8]" />
               Scatter Plot 3D Interaktif Klaster K-Means (Recency × Frequency × Monetary)
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#64748B] mt-0.5">
               Seret grafik untuk memutar 360° • arahkan kursor ke titik untuk detail pelanggan ({data.rfmPoints.length} sampel terstratifikasi dari 3.291 profil)
             </p>
           </div>
@@ -345,7 +366,7 @@ export default function AnalyticsPanel() {
             <button
               type="button"
               onClick={() => setAutoRotate((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
+              className="btn-tactile-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
             >
               {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               {autoRotate ? "Jeda Putar" : "Putar Otomatis"}
@@ -353,7 +374,7 @@ export default function AnalyticsPanel() {
             <button
               type="button"
               onClick={() => setRotation({ yaw: 0.65, pitch: 0.42 })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
+              className="btn-tactile-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset Sudut
@@ -380,7 +401,7 @@ export default function AnalyticsPanel() {
                     }`}
                   >
                     <span
-                      className="w-2.5 h-2.5 rounded-full"
+                      className="w-2 h-2 rounded-full"
                       style={{ backgroundColor: active ? CLUSTER_STYLE[cid].color : "#94a3b8" }}
                     />
                     {CLUSTER_STYLE[cid].name} ({data.centroids[cid]?.count?.toLocaleString("id-ID")})
@@ -388,8 +409,8 @@ export default function AnalyticsPanel() {
                 );
               })}
             </div>
-            <span className="text-[11px] text-slate-500">
-              Inertia: <b>4.162,90</b> • Silhouette: <b>0,3554</b> • DBI: <b>0,9879</b>
+            <span className="text-[11px] font-mono text-[#64748B]">
+              Inertia: <b className="text-[#1E293B]">4.162,90</b> • Silhouette: <b className="text-[#1E293B]">0,3554</b> • DBI: <b className="text-[#1E293B]">0,9879</b>
             </span>
           </div>
 
@@ -409,26 +430,26 @@ export default function AnalyticsPanel() {
             {hoveredPoint && (
               <div className="absolute top-3 right-3 bg-slate-900/95 text-white border border-slate-700 rounded-xl p-3 text-xs shadow-xl pointer-events-none min-w-[200px]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-sm">{hoveredPoint.id}</span>
+                  <span className="font-mono font-bold text-sm">{hoveredPoint.id}</span>
                   <span
                     className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: CLUSTER_STYLE[hoveredPoint.c]?.color }}
+                    style={{ backgroundColor: CLUSTER_STYLE[hoveredPoint.c]?.canvasColor }}
                   />
                 </div>
                 <p className="text-slate-300 text-[11px] mt-0.5">
                   {CLUSTER_STYLE[hoveredPoint.c]?.name}
                 </p>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 pt-2 border-t border-slate-700 text-[11px]">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 pt-2 border-t border-slate-700 text-[11px] tabular-nums">
                   <span className="text-slate-400">Recency:</span>
-                  <span className="font-semibold text-right">{hoveredPoint.r} hari</span>
+                  <span className="font-mono font-semibold text-right">{hoveredPoint.r} hari</span>
                   <span className="text-slate-400">Frequency:</span>
-                  <span className="font-semibold text-right">{hoveredPoint.f}x</span>
+                  <span className="font-mono font-semibold text-right">{hoveredPoint.f}x</span>
                   <span className="text-slate-400">Monetary:</span>
-                  <span className="font-semibold text-right">
-                    {Number(hoveredPoint.m).toLocaleString("id-ID")}
+                  <span className="font-mono font-semibold text-right">
+                    ₹{Number(hoveredPoint.m).toLocaleString("id-ID")}
                   </span>
                   <span className="text-slate-400">Panjang Profil:</span>
-                  <span className="font-semibold text-right">
+                  <span className="font-mono font-semibold text-right">
                     {hoveredPoint.len} tok ({hoveredPoint.cat})
                   </span>
                 </div>
@@ -436,9 +457,9 @@ export default function AnalyticsPanel() {
             )}
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border border-slate-200 rounded-lg overflow-hidden">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+          <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-[#64748B] border-b border-slate-200">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Segmen Klaster K-Means</th>
                   <th className="px-3 py-2 font-semibold text-right">Jumlah Pelanggan</th>
@@ -451,18 +472,18 @@ export default function AnalyticsPanel() {
                 {[1, 2, 3].map((cid) => {
                   const c = data.centroids[cid];
                   return (
-                    <tr key={cid} className="hover:bg-slate-50">
-                      <td className="px-3 py-2 font-semibold text-slate-800 flex items-center gap-2">
+                    <tr key={cid} className="hover:bg-slate-50/80">
+                      <td className="px-3 py-2 font-semibold text-[#1E293B] flex items-center gap-2">
                         <span
-                          className="w-2.5 h-2.5 rounded-full inline-block"
+                          className="w-2 h-2 rounded-full inline-block"
                           style={{ backgroundColor: CLUSTER_STYLE[cid].color }}
                         />
                         {CLUSTER_STYLE[cid].name}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono">{c.count.toLocaleString("id-ID")}</td>
-                      <td className="px-3 py-2 text-right font-mono">{c.meanR} hari</td>
-                      <td className="px-3 py-2 text-right font-mono">{c.meanF}x</td>
-                      <td className="px-3 py-2 text-right font-mono">{c.meanM.toLocaleString("id-ID")}</td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">{c.count.toLocaleString("id-ID")}</td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">{c.meanR} hari</td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">{c.meanF}x</td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">₹{c.meanM.toLocaleString("id-ID")}</td>
                     </tr>
                   );
                 })}
@@ -472,64 +493,65 @@ export default function AnalyticsPanel() {
         </div>
       </div>
 
-      {/* 2 & 3. Grafik 2D Length Bias & Kurva Sensitivitas b */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+      {/* Section 2 & 3: 2D Length Bias Comparison & Parameter b Sensitivity Curve */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* 2D Length Bias Comparison */}
+        <div className="bento-card p-4 sm:p-5 space-y-4">
           <div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm sm:text-base font-bold text-[#1E293B] flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-[#1D4ED8]" />
               Perbandingan Length Bias (Agregat 10 Kueri Uji)
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#64748B] mt-0.5">
               Semakin mendekati Baseline Korpus, semakin adil model temu kembali terhadap dokumen pendek maupun panjang.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3 text-[11px] font-medium text-slate-600">
+          <div className="flex flex-wrap gap-3 text-[11px] font-medium text-[#64748B]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-amber-400" /> Pendek (7–14 tok)
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Pendek (7–14 tok)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-sky-500" /> Sedang (15–28 tok)
+              <span className="w-2.5 h-2.5 rounded-full bg-sky-500" /> Sedang (15–28 tok)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-indigo-600" /> Panjang (29–70 tok)
+              <span className="w-2.5 h-2.5 rounded-full bg-[#1D4ED8]" /> Panjang (29–70 tok)
             </span>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-3">
             {lengthRows.map((row) => (
               <div
                 key={row.label}
                 className={`p-3 rounded-xl border ${
                   row.highlight
-                    ? "border-emerald-300 bg-emerald-50/40"
-                    : "border-slate-200 bg-slate-50/50"
+                    ? "border-teal-300 bg-teal-50/35"
+                    : "border-slate-200/80 bg-slate-50/60"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2 mb-1.5">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">{row.label}</p>
-                    <p className="text-[11px] text-slate-500">{row.sub}</p>
+                    <p className="text-xs font-bold text-[#1E293B]">{row.label}</p>
+                    <p className="text-[11px] text-[#64748B]">{row.sub}</p>
                   </div>
                   <div className="text-right">
                     {row.isBaseline ? (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                      <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-lg bg-slate-200/80 text-slate-700">
                         Acuan (0%)
                       </span>
                     ) : (
                       <span
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                        className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded-lg ${
                           row.highlight
-                            ? "bg-emerald-600 text-white"
-                            : "bg-slate-200 text-slate-700"
+                            ? "bg-[#0F766E] text-white"
+                            : "bg-slate-200/80 text-slate-700"
                         }`}
                       >
-                        Deviasi: {row.dev}%
+                        Deviasi {row.dev}%
                       </span>
                     )}
-                    <p className="text-[10px] text-slate-500 mt-0.5">
-                      Klaster Loyal: <b>{row.loyal}%</b>
+                    <p className="text-[10px] text-[#64748B] mt-0.5 font-mono">
+                      Loyal: <b className="text-[#0F766E]">{row.loyal}%</b>
                     </p>
                   </div>
                 </div>
@@ -538,7 +560,7 @@ export default function AnalyticsPanel() {
                   {row.pendek > 0 && (
                     <div
                       style={{ width: `${row.pendek}%` }}
-                      className="bg-amber-400 text-amber-950 flex items-center justify-center overflow-hidden"
+                      className="bg-amber-500 text-amber-950 flex items-center justify-center overflow-hidden tabular-nums"
                       title={`Pendek: ${row.pendek}%`}
                     >
                       {row.pendek >= 10 ? `${row.pendek}%` : ""}
@@ -547,7 +569,7 @@ export default function AnalyticsPanel() {
                   {row.sedang > 0 && (
                     <div
                       style={{ width: `${row.sedang}%` }}
-                      className="bg-sky-500 flex items-center justify-center overflow-hidden"
+                      className="bg-sky-500 flex items-center justify-center overflow-hidden tabular-nums"
                       title={`Sedang: ${row.sedang}%`}
                     >
                       {row.sedang >= 10 ? `${row.sedang}%` : ""}
@@ -556,7 +578,7 @@ export default function AnalyticsPanel() {
                   {row.panjang > 0 && (
                     <div
                       style={{ width: `${row.panjang}%` }}
-                      className="bg-indigo-600 flex items-center justify-center overflow-hidden"
+                      className="bg-[#1D4ED8] flex items-center justify-center overflow-hidden tabular-nums"
                       title={`Panjang: ${row.panjang}%`}
                     >
                       {row.panjang >= 10 ? `${row.panjang}%` : ""}
@@ -568,37 +590,39 @@ export default function AnalyticsPanel() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between space-y-4">
+        {/* 2D Sensitivity Curve b = 0.00 .. 1.00 */}
+        <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-4">
           <div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm sm:text-base font-bold text-[#1E293B] flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[#1D4ED8]" />
               Kurva Sensitivitas Parameter b Okapi BM25
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#64748B] mt-0.5">
               Klik titik pada kurva untuk melihat rincian metrik pada nilai <i>b</i> tertentu (<i>k₁</i> = 1,5).
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3 text-[11px] font-medium text-slate-600">
+          <div className="flex flex-wrap gap-3 text-[11px] font-medium text-[#64748B]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-rose-600 inline-block" /> Total Deviasi Bias (%)
+              <span className="w-3 h-0.5 bg-[#C2410C] inline-block" /> Total Deviasi Bias (%)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3 h-0.5 bg-amber-500 inline-block" /> Dokumen Pendek (%)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-emerald-600 inline-block" /> Klaster Loyal (%)
+              <span className="w-3 h-0.5 bg-[#0F766E] inline-block" /> Klaster Loyal (%)
             </span>
           </div>
 
           <div className="w-full overflow-x-auto">
             <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto">
+              {/* Optimal b=0.50 shaded band */}
               <rect
                 x={xPos(2) - 24}
                 y={pad.top}
                 width={48}
                 height={plotH}
-                fill="#ecfdf5"
+                fill="#F0FDFA"
                 rx={6}
               />
               <text
@@ -607,7 +631,7 @@ export default function AnalyticsPanel() {
                 textAnchor="middle"
                 fontSize="10"
                 fontWeight="700"
-                fill="#047857"
+                fill="#0F766E"
               >
                 Optimal
               </text>
@@ -622,7 +646,7 @@ export default function AnalyticsPanel() {
                       y1={y}
                       x2={svgW - pad.right}
                       y2={y}
-                      stroke="#e2e8f0"
+                      stroke="#E2E8F0"
                       strokeDasharray="3 3"
                     />
                     <text
@@ -630,7 +654,7 @@ export default function AnalyticsPanel() {
                       y={y + 3}
                       textAnchor="end"
                       fontSize="10"
-                      fill="#64748b"
+                      fill="#64748B"
                     >
                       {val}%
                     </text>
@@ -638,9 +662,9 @@ export default function AnalyticsPanel() {
                 );
               })}
 
-              <path d={buildPath("pendekPct")} fill="none" stroke="#f59e0b" strokeWidth="2.2" strokeDasharray="5 3" />
-              <path d={buildPath("loyalPct")} fill="none" stroke="#10b981" strokeWidth="2.5" />
-              <path d={buildPath("deviationPct")} fill="none" stroke="#e11d48" strokeWidth="3" />
+              <path d={buildPath("pendekPct")} fill="none" stroke="#F59E0B" strokeWidth="2.2" strokeDasharray="5 3" />
+              <path d={buildPath("loyalPct")} fill="none" stroke="#0F766E" strokeWidth="2.5" />
+              <path d={buildPath("deviationPct")} fill="none" stroke="#C2410C" strokeWidth="3" />
 
               {data.sensitivityCurve.map((pt, idx) => {
                 const cx = xPos(idx);
@@ -657,7 +681,7 @@ export default function AnalyticsPanel() {
                         y1={pad.top}
                         x2={cx}
                         y2={pad.top + plotH}
-                        stroke="#6366f1"
+                        stroke="#1D4ED8"
                         strokeWidth="1.5"
                         strokeDasharray="3 2"
                       />
@@ -666,7 +690,7 @@ export default function AnalyticsPanel() {
                       cx={cx}
                       cy={yPos(pt.deviationPct)}
                       r={isSelected ? 6 : 4.5}
-                      fill="#e11d48"
+                      fill="#C2410C"
                       stroke="#ffffff"
                       strokeWidth="2"
                     />
@@ -674,7 +698,7 @@ export default function AnalyticsPanel() {
                       cx={cx}
                       cy={yPos(pt.loyalPct)}
                       r={isSelected ? 5.5 : 4}
-                      fill="#10b981"
+                      fill="#0F766E"
                       stroke="#ffffff"
                       strokeWidth="1.5"
                     />
@@ -682,7 +706,7 @@ export default function AnalyticsPanel() {
                       cx={cx}
                       cy={yPos(pt.pendekPct)}
                       r={isSelected ? 5 : 3.5}
-                      fill="#f59e0b"
+                      fill="#F59E0B"
                       stroke="#ffffff"
                       strokeWidth="1.5"
                     />
@@ -692,7 +716,7 @@ export default function AnalyticsPanel() {
                       textAnchor="middle"
                       fontSize="11"
                       fontWeight={isSelected ? "700" : "500"}
-                      fill={isSelected ? "#4338ca" : "#475569"}
+                      fill={isSelected ? "#1D4ED8" : "#64748B"}
                     >
                       b={pt.b.toFixed(2)}
                     </text>
@@ -702,37 +726,37 @@ export default function AnalyticsPanel() {
             </svg>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+          <div className="bg-slate-50/90 border border-slate-200/80 rounded-xl p-3 text-xs">
             <div className="flex items-center justify-between mb-2">
-              <span className="font-bold text-slate-800 inline-flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-indigo-600" />
+              <span className="font-bold text-[#1E293B] inline-flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-[#1D4ED8]" />
                 Detail Titik b = {activePoint.b.toFixed(2)}
                 {activePoint.b === 0.5 && (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded bg-[#0F766E] text-white text-[10px]">
                     Optimal Artikel
                   </span>
                 )}
               </span>
-              <span className="font-bold text-rose-600">
+              <span className="font-mono font-bold text-[#C2410C]">
                 Deviasi: {activePoint.deviationPct}%
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <div className="bg-white border border-slate-200 rounded-lg py-1.5">
-                <p className="text-[10px] text-slate-500">Pendek</p>
+            <div className="grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
+              <div className="bg-white border border-slate-200/80 rounded-lg py-1.5">
+                <p className="text-[10px] font-sans text-[#64748B]">Pendek</p>
                 <p className="font-bold text-amber-700">{activePoint.pendekPct}%</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg py-1.5">
-                <p className="text-[10px] text-slate-500">Sedang</p>
-                <p className="font-bold text-sky-700">{activePoint.sedangPct}%</p>
+              <div className="bg-white border border-slate-200/80 rounded-lg py-1.5">
+                <p className="text-[10px] font-sans text-[#64748B]">Sedang</p>
+                <p className="font-bold text-[#0369A1]">{activePoint.sedangPct}%</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg py-1.5">
-                <p className="text-[10px] text-slate-500">Panjang</p>
-                <p className="font-bold text-indigo-700">{activePoint.panjangPct}%</p>
+              <div className="bg-white border border-slate-200/80 rounded-lg py-1.5">
+                <p className="text-[10px] font-sans text-[#64748B]">Panjang</p>
+                <p className="font-bold text-[#1D4ED8]">{activePoint.panjangPct}%</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg py-1.5">
-                <p className="text-[10px] text-slate-500">Loyal</p>
-                <p className="font-bold text-emerald-700">{activePoint.loyalPct}%</p>
+              <div className="bg-white border border-slate-200/80 rounded-lg py-1.5">
+                <p className="text-[10px] font-sans text-[#64748B]">Loyal</p>
+                <p className="font-bold text-[#0F766E]">{activePoint.loyalPct}%</p>
               </div>
             </div>
           </div>
