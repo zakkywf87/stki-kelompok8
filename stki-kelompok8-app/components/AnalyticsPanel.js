@@ -36,7 +36,7 @@ const CLUSTER_STYLE = {
   },
 };
 
-// Pewarnaan Model Komparasi Panjang Dokumen
+// Pewarnaan Model Komparasi
 const MODEL_COLORS = {
   baseline: "#7F7F7F",
   tfidf: "#D95F02",
@@ -49,7 +49,7 @@ const CURVE_COLORS = {
   pendek: "#E7298A",
   sedang: "#386CB0",
   panjang: "#1B9E77",
-  deviation: "#D95F02",
+  accent: "#D95F02",
 };
 
 const VIEW_PRESETS = [
@@ -102,6 +102,9 @@ export default function AnalyticsPanel() {
   const optimalBadgeRef = useRef(null);
   const prevMetricsRef = useRef({
     deviation: 0,
+    ndcg: 0,
+    p10: 0,
+    map10: 0,
     pendek: 0,
     sedang: 0,
     panjang: 0,
@@ -116,17 +119,21 @@ export default function AnalyticsPanel() {
   const [visibleClusters, setVisibleClusters] = useState({ 1: true, 2: true, 3: true });
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
-  // State Grafik 2 (ECharts Length Bias)
-  const [lengthChartMode, setLengthChartMode] = useState("article"); // "article" | "deviation"
+  // State Grafik 2 (ECharts: Proporsi Panjang | Deviasi (+/-) | Kinerja IR)
+  const [lengthChartMode, setLengthChartMode] = useState("article"); // "article" | "deviation" | "ir"
   const [focusedModel, setFocusedModel] = useState(null); // null | "tfidf" | "bm25_75" | "bm25_50"
 
-  // State Grafik 3 (ECharts Sensitivity Curve + Sweep Simulation)
+  // State Grafik 3 (ECharts Sensitivity Curve: NDCG@10 sumbu kanan vs Deviasi Bias)
+  const [curveRightMode, setCurveRightMode] = useState("ndcg"); // "ndcg" | "deviation"
   const [activeBIdx, setActiveBIdx] = useState(2); // default b = 0.50
   const [sweepPlaying, setSweepPlaying] = useState(false);
 
   // State angka teranimasi Anime.js untuk Scorecard Grafik 3
   const [displayMetrics, setDisplayMetrics] = useState({
     deviation: 0,
+    ndcg: 0,
+    p10: 0,
+    map10: 0,
     pendek: 0,
     sedang: 0,
     panjang: 0,
@@ -215,6 +222,9 @@ export default function AnalyticsPanel() {
         Panjang: data.baseline.Panjang,
         dev: 0,
         loyal: 25.92,
+        p10: 0,
+        map10: 0,
+        ndcg10: 0,
       },
       {
         key: "tfidf",
@@ -225,6 +235,9 @@ export default function AnalyticsPanel() {
         Panjang: data.tfidfAgg.panjangPct,
         dev: data.tfidfAgg.deviationPct,
         loyal: data.tfidfAgg.loyalPct,
+        p10: data.tfidfAgg.precisionAt10 ?? 0.8,
+        map10: data.tfidfAgg.mapAt10 ?? 0.73,
+        ndcg10: data.tfidfAgg.ndcgAt10 ?? 0.5921,
       },
       {
         key: "bm25_75",
@@ -235,6 +248,9 @@ export default function AnalyticsPanel() {
         Panjang: bm25Base.panjangPct,
         dev: bm25Base.deviationPct,
         loyal: bm25Base.loyalPct,
+        p10: bm25Base.precisionAt10 ?? 0.92,
+        map10: bm25Base.mapAt10 ?? 0.8727,
+        ndcg10: bm25Base.ndcgAt10 ?? 0.8036,
       },
       {
         key: "bm25_50",
@@ -245,6 +261,9 @@ export default function AnalyticsPanel() {
         Panjang: bm25Opt.panjangPct,
         dev: bm25Opt.deviationPct,
         loyal: bm25Opt.loyalPct,
+        p10: bm25Opt.precisionAt10 ?? 1.0,
+        map10: bm25Opt.mapAt10 ?? 1.0,
+        ndcg10: bm25Opt.ndcgAt10 ?? 0.8878,
       },
     ];
   }, [data]);
@@ -386,7 +405,7 @@ export default function AnalyticsPanel() {
   }, [data, normalizedPoints, normalizedCentroids, rotation, visibleClusters, hoveredPoint, showCentroids]);
 
   // =========================================================================
-  // 2. APACHE ECHARTS — GRAFIK 2 (SEBARAN PANJANG & DEVIASI VS BASELINE)
+  // 2. APACHE ECHARTS — GRAFIK 2 (PROPORSI PANJANG | DEVIASI | KINERJA IR)
   // =========================================================================
   useEffect(() => {
     const el = lengthChartElRef.current;
@@ -395,10 +414,15 @@ export default function AnalyticsPanel() {
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     lengthChartInstRef.current = chart;
 
-    const categories = ["Pendek\n(≤14 tok)", "Sedang\n(15–28 tok)", "Panjang\n(>28 tok)"];
-    const catKeys = ["Pendek", "Sedang", "Panjang"];
-
     const isArticle = lengthChartMode === "article";
+    const isDeviation = lengthChartMode === "deviation";
+    const isIR = lengthChartMode === "ir";
+
+    const categories = isIR
+      ? ["Precision@10", "MAP@10", "NDCG@10"]
+      : ["Pendek\n(≤14 tok)", "Sedang\n(15–28 tok)", "Panjang\n(>28 tok)"];
+    const catKeys = isIR ? ["p10", "map10", "ndcg10"] : ["Pendek", "Sedang", "Panjang"];
+
     const activeModels = isArticle ? modelSeries : modelSeries.filter((m) => m.key !== "baseline");
 
     const option = {
@@ -416,19 +440,17 @@ export default function AnalyticsPanel() {
         feature: {
           saveAsImage: {
             title: "Unduh PNG",
-            name: isArticle ? "sebaran_panjang_dokumen_top10" : "deviasi_panjang_vs_baseline",
+            name: isIR
+              ? "kinerja_pemeringkatan_top10"
+              : isArticle
+                ? "sebaran_panjang_dokumen_top10"
+                : "deviasi_panjang_vs_baseline",
             pixelRatio: 2,
             backgroundColor: "#FFFFFF",
           },
         },
-        iconStyle: {
-          borderColor: "#78716C",
-        },
-        emphasis: {
-          iconStyle: {
-            borderColor: "#9F1239",
-          },
-        },
+        iconStyle: { borderColor: "#78716C" },
+        emphasis: { iconStyle: { borderColor: "#9F1239" } },
       },
       legend: {
         top: 2,
@@ -447,23 +469,56 @@ export default function AnalyticsPanel() {
         trigger: "axis",
         axisPointer: {
           type: "shadow",
-          shadowStyle: {
-            color: "rgba(159, 18, 57, 0.04)",
-          },
+          shadowStyle: { color: "rgba(159, 18, 57, 0.04)" },
         },
         backgroundColor: "rgba(255, 255, 255, 0.97)",
         borderColor: "#E7E5E4",
         borderWidth: 1,
         padding: [10, 12],
-        textStyle: {
-          color: "#1C1917",
-          fontSize: 11.5,
-        },
+        textStyle: { color: "#1C1917", fontSize: 11.5 },
         extraCssText: "box-shadow: 0 10px 25px -5px rgba(28, 25, 23, 0.12); border-radius: 12px;",
         formatter: (params) => {
           if (!Array.isArray(params) || !params.length) return "";
           const idx = params[0].dataIndex;
           const catName = catKeys[idx];
+
+          if (isIR) {
+            const metricLabel = categories[idx];
+            const tfVal = modelSeries.find((m) => m.key === "tfidf")?.[catName] || 0;
+            const rows = params
+              .map((p) => {
+                const v = Number(p.value);
+                const gain = tfVal > 0 && p.seriesName !== "TF-IDF + Cosine"
+                  ? Number((((v - tfVal) / tfVal) * 100).toFixed(1))
+                  : null;
+                const gainTag = gain !== null
+                  ? `<span style="color:#1B9E77;font-weight:700;font-size:10px;">(${gain >= 0 ? "+" : ""}${gain}%)</span>`
+                  : `<span style="color:#78716C;font-size:10px;">Pembanding</span>`;
+                return `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px;">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      <span style="width:8px;height:8px;border-radius:2px;background:${p.color};display:inline-block;"></span>
+                      <span style="color:#44403C;font-weight:500;">${p.seriesName}</span>
+                    </span>
+                    <span style="font-family:var(--font-mono),monospace;font-weight:700;">
+                      ${v.toFixed(4)} ${gainTag}
+                    </span>
+                  </div>
+                `;
+              })
+              .join("");
+
+            return `
+              <div style="min-width:220px;">
+                <div style="font-weight:700;color:#1C1917;border-bottom:1px solid #F5F5F4;padding-bottom:4px;margin-bottom:4px;display:flex;justify-content:space-between;">
+                  <span>Metrik ${metricLabel}</span>
+                  <span style="font-weight:500;color:#78716C;font-size:10.5px;">Agregat 10 Kueri</span>
+                </div>
+                ${rows}
+              </div>
+            `;
+          }
+
           const baseVal = data.baseline[catName];
           const rows = params
             .map((p) => {
@@ -522,35 +577,37 @@ export default function AnalyticsPanel() {
       },
       yAxis: {
         type: "value",
-        min: isArticle ? 0 : -45,
-        max: isArticle ? 100 : 55,
+        min: isIR ? 0 : isArticle ? 0 : -45,
+        max: isIR ? 1.1 : isArticle ? 100 : 55,
         axisLabel: {
           color: "#57534E",
           fontSize: 10.5,
-          formatter: (val) => (isArticle ? `${val}%` : `${val > 0 ? "+" : ""}${val}%`),
+          formatter: (val) =>
+            isIR ? Number(val).toFixed(1) : isArticle ? `${val}%` : `${val > 0 ? "+" : ""}${val}%`,
         },
         splitLine: {
-          lineStyle: {
-            color: "#E7E5E4",
-            type: "dashed",
-          },
+          lineStyle: { color: "#E7E5E4", type: "dashed" },
         },
       },
       series: activeModels.map((m) => {
         const isDimmed = focusedModel && focusedModel !== m.key;
         const seriesData = catKeys.map((ck) => {
-          const val = isArticle ? m[ck] : Number((m[ck] - data.baseline[ck]).toFixed(2));
+          const val = isIR
+            ? Number(m[ck])
+            : isArticle
+              ? m[ck]
+              : Number((m[ck] - data.baseline[ck]).toFixed(2));
           return {
             value: val,
             label: {
-              position: isArticle ? "top" : val >= 0 ? "top" : "bottom",
+              position: isDeviation ? (val >= 0 ? "top" : "bottom") : "top",
             },
             itemStyle: {
-              borderRadius: isArticle
-                ? [5, 5, 0, 0]
-                : val >= 0
+              borderRadius: isDeviation
+                ? val >= 0
                   ? [5, 5, 0, 0]
-                  : [0, 0, 5, 5],
+                  : [0, 0, 5, 5]
+                : [5, 5, 0, 0],
             },
           };
         });
@@ -559,7 +616,7 @@ export default function AnalyticsPanel() {
           name: m.label,
           type: "bar",
           barGap: "14%",
-          barMaxWidth: isArticle ? 28 : 32,
+          barMaxWidth: isArticle ? 28 : 34,
           universalTransition: true,
           data: seriesData,
           itemStyle: {
@@ -583,10 +640,11 @@ export default function AnalyticsPanel() {
             fontFamily: "var(--font-mono), monospace",
             formatter: ({ value }) => {
               const v = Number(value);
+              if (isIR) return v.toFixed(2);
               return isArticle ? `${v.toFixed(1)}%` : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
             },
           },
-          ...(!isArticle && m.key === "tfidf"
+          ...(isDeviation && m.key === "tfidf"
             ? {
                 markLine: {
                   silent: true,
@@ -621,7 +679,7 @@ export default function AnalyticsPanel() {
   }, [data, modelSeries, lengthChartMode, focusedModel]);
 
   // =========================================================================
-  // 3. APACHE ECHARTS — GRAFIK 3 (KURVA SENSITIVITAS PARAMETER b)
+  // 3. APACHE ECHARTS — GRAFIK 3 (KURVA SENSITIVITAS b + DUAL AXIS NDCG@10)
   // =========================================================================
   useEffect(() => {
     const el = curveChartElRef.current;
@@ -632,11 +690,16 @@ export default function AnalyticsPanel() {
 
     const curve = data.sensitivityCurve;
     const xLabels = curve.map((d) => `b=${d.b.toFixed(2)}`);
-    const maxY = Math.max(
-      100,
-      ...curve.map((d) => Math.max(d.deviationPct, d.pendekPct, d.sedangPct, d.panjangPct))
-    );
-    const yCeiling = Math.ceil(maxY / 20) * 20;
+    const isNdcg = curveRightMode === "ndcg";
+
+    const maxLeft = isNdcg
+      ? 100
+      : Math.ceil(
+          Math.max(
+            100,
+            ...curve.map((d) => Math.max(d.deviationPct, d.pendekPct, d.sedangPct, d.panjangPct))
+          ) / 20
+        ) * 20;
 
     const selectedLabel = xLabels[activeBIdx] || "b=0.50";
     const optPoint = curve.find((d) => d.b === 0.5) || curve[2];
@@ -654,19 +717,13 @@ export default function AnalyticsPanel() {
         feature: {
           saveAsImage: {
             title: "Unduh PNG",
-            name: "kurva_sensitivitas_parameter_b",
+            name: isNdcg ? "kurva_sensitivitas_b_ndcg10" : "kurva_sensitivitas_b_deviasi",
             pixelRatio: 2,
             backgroundColor: "#FFFFFF",
           },
         },
-        iconStyle: {
-          borderColor: "#78716C",
-        },
-        emphasis: {
-          iconStyle: {
-            borderColor: "#9F1239",
-          },
-        },
+        iconStyle: { borderColor: "#78716C" },
+        emphasis: { iconStyle: { borderColor: "#9F1239" } },
       },
       legend: {
         top: 2,
@@ -684,20 +741,13 @@ export default function AnalyticsPanel() {
         trigger: "axis",
         axisPointer: {
           type: "line",
-          lineStyle: {
-            color: "#9F1239",
-            width: 1.4,
-            type: "dashed",
-          },
+          lineStyle: { color: "#9F1239", width: 1.4, type: "dashed" },
         },
         backgroundColor: "rgba(255, 255, 255, 0.97)",
         borderColor: "#E7E5E4",
         borderWidth: 1,
         padding: [10, 12],
-        textStyle: {
-          color: "#1C1917",
-          fontSize: 11.5,
-        },
+        textStyle: { color: "#1C1917", fontSize: 11.5 },
         extraCssText: "box-shadow: 0 10px 25px -5px rgba(28, 25, 23, 0.12); border-radius: 12px;",
         formatter: (params) => {
           if (!Array.isArray(params) || !params.length) return "";
@@ -705,23 +755,25 @@ export default function AnalyticsPanel() {
           const pt = curve[idx];
           const isOpt = pt?.b === 0.5;
           const rows = params
-            .map(
-              (p) => `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px;">
-                <span style="display:inline-flex;align-items:center;gap:6px;">
-                  <span style="width:8px;height:8px;border-radius:99px;background:${p.color};display:inline-block;"></span>
-                  <span style="color:#44403C;font-weight:500;">${p.seriesName}</span>
-                </span>
-                <span style="font-family:var(--font-mono),monospace;font-weight:700;color:${p.color};">
-                  ${p.value}%
-                </span>
-              </div>
-            `
-            )
+            .map((p) => {
+              const isNdcgSeries = p.seriesName.includes("NDCG@10");
+              const formattedVal = isNdcgSeries ? Number(p.value).toFixed(4) : `${p.value}%`;
+              return `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px;">
+                  <span style="display:inline-flex;align-items:center;gap:6px;">
+                    <span style="width:8px;height:8px;border-radius:99px;background:${p.color};display:inline-block;"></span>
+                    <span style="color:#44403C;font-weight:500;">${p.seriesName}</span>
+                  </span>
+                  <span style="font-family:var(--font-mono),monospace;font-weight:700;color:${p.color};">
+                    ${formattedVal}
+                  </span>
+                </div>
+              `;
+            })
             .join("");
 
           return `
-            <div style="min-width:210px;">
+            <div style="min-width:225px;">
               <div style="font-weight:700;color:#1C1917;border-bottom:1px solid #F5F5F4;padding-bottom:4px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <span>Parameter b = ${pt.b.toFixed(2)}</span>
                 ${
@@ -731,9 +783,11 @@ export default function AnalyticsPanel() {
                 }
               </div>
               ${rows}
-              <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #E7E5E4;display:flex;justify-content:space-between;font-size:11px;">
-                <span style="color:#57534E;">Proporsi Klaster Loyal</span>
-                <span style="font-family:var(--font-mono),monospace;font-weight:700;color:${CLUSTER_STYLE[1].color};">${pt.loyalPct}%</span>
+              <div style="margin-top:6px;padding-top:5px;border-top:1px dashed #E7E5E4;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:10.5px;">
+                <span style="color:#57534E;">P@10 / MAP@10:</span>
+                <span style="font-family:var(--font-mono),monospace;font-weight:700;text-align:right;color:#1C1917;">${(pt.precisionAt10 ?? 0).toFixed(2)} / ${(pt.mapAt10 ?? 0).toFixed(2)}</span>
+                <span style="color:#57534E;">Total Deviasi:</span>
+                <span style="font-family:var(--font-mono),monospace;font-weight:700;text-align:right;color:${CURVE_COLORS.accent};">${pt.deviationPct}%</span>
               </div>
             </div>
           `;
@@ -741,7 +795,7 @@ export default function AnalyticsPanel() {
       },
       grid: {
         top: 52,
-        right: 22,
+        right: isNdcg ? 46 : 22,
         bottom: 34,
         left: 44,
       },
@@ -770,108 +824,105 @@ export default function AnalyticsPanel() {
           },
         },
       },
-      yAxis: {
-        type: "value",
-        min: 0,
-        max: yCeiling,
-        axisLabel: {
-          color: "#57534E",
-          fontSize: 10.5,
-          formatter: "{value}%",
-        },
-        splitLine: {
-          lineStyle: {
-            color: "#E7E5E4",
-            type: "dashed",
-          },
-        },
-      },
+      yAxis: isNdcg
+        ? [
+            {
+              type: "value",
+              min: 0,
+              max: 100,
+              axisLabel: { color: "#57534E", fontSize: 10.5, formatter: "{value}%" },
+              splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
+            },
+            {
+              type: "value",
+              name: "NDCG@10",
+              nameTextStyle: { color: CURVE_COLORS.accent, fontSize: 10, fontWeight: 700, padding: [0, 0, 0, 12] },
+              min: 0.4,
+              max: 1.05,
+              interval: 0.1,
+              axisLabel: {
+                color: CURVE_COLORS.accent,
+                fontSize: 10,
+                fontFamily: "var(--font-mono), monospace",
+                formatter: (v) => (v <= 1.01 ? v.toFixed(1) : ""),
+              },
+              splitLine: { show: false },
+            },
+          ]
+        : [
+            {
+              type: "value",
+              min: 0,
+              max: maxLeft,
+              axisLabel: { color: "#57534E", fontSize: 10.5, formatter: "{value}%" },
+              splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
+            },
+          ],
       series: [
         {
           name: "Pendek (%)",
           type: "line",
+          yAxisIndex: 0,
           symbol: "circle",
           symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 11 : 7),
           smooth: 0.14,
           data: curve.map((d) => d.pendekPct),
-          itemStyle: {
-            color: CURVE_COLORS.pendek,
-            borderColor: "#FFFFFF",
-            borderWidth: 1.8,
-          },
+          itemStyle: { color: CURVE_COLORS.pendek, borderColor: "#FFFFFF", borderWidth: 1.8 },
           lineStyle: { width: 2.5, color: CURVE_COLORS.pendek },
           emphasis: { scale: 1.35 },
         },
         {
           name: "Sedang (%)",
           type: "line",
+          yAxisIndex: 0,
           symbol: "rect",
           symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 11 : 7),
           smooth: 0.14,
           data: curve.map((d) => d.sedangPct),
-          itemStyle: {
-            color: CURVE_COLORS.sedang,
-            borderColor: "#FFFFFF",
-            borderWidth: 1.8,
-          },
+          itemStyle: { color: CURVE_COLORS.sedang, borderColor: "#FFFFFF", borderWidth: 1.8 },
           lineStyle: { width: 2.5, color: CURVE_COLORS.sedang },
           emphasis: { scale: 1.35 },
         },
         {
           name: "Panjang (%)",
           type: "line",
+          yAxisIndex: 0,
           symbol: "triangle",
           symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 12 : 8),
           smooth: 0.14,
           data: curve.map((d) => d.panjangPct),
-          itemStyle: {
-            color: CURVE_COLORS.panjang,
-            borderColor: "#FFFFFF",
-            borderWidth: 1.6,
-          },
+          itemStyle: { color: CURVE_COLORS.panjang, borderColor: "#FFFFFF", borderWidth: 1.6 },
           lineStyle: { width: 2.5, color: CURVE_COLORS.panjang },
           emphasis: { scale: 1.35 },
         },
         {
-          name: "Total Deviasi Bias (%)",
+          name: isNdcg ? "NDCG@10 (kanan)" : "Total Deviasi Bias (%)",
           type: "line",
+          yAxisIndex: isNdcg ? 1 : 0,
           symbol: "diamond",
           symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 13 : 9),
           smooth: 0.14,
-          data: curve.map((d) => d.deviationPct),
-          itemStyle: {
-            color: CURVE_COLORS.deviation,
-            borderColor: "#FFFFFF",
-            borderWidth: 1.8,
-          },
-          lineStyle: {
-            width: 2.8,
-            type: "dashed",
-            color: CURVE_COLORS.deviation,
-          },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "rgba(217, 95, 2, 0.14)" },
-              { offset: 1, color: "rgba(217, 95, 2, 0.01)" },
-            ]),
-          },
+          data: curve.map((d) => (isNdcg ? d.ndcgAt10 ?? 0 : d.deviationPct)),
+          itemStyle: { color: CURVE_COLORS.accent, borderColor: "#FFFFFF", borderWidth: 1.8 },
+          lineStyle: { width: 2.8, type: "dashed", color: CURVE_COLORS.accent },
+          areaStyle: isNdcg
+            ? undefined
+            : {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: "rgba(217, 95, 2, 0.14)" },
+                  { offset: 1, color: "rgba(217, 95, 2, 0.01)" },
+                ]),
+              },
           emphasis: { scale: 1.35 },
-          markPoint: {
-            symbol: "pin",
-            symbolSize: 38,
-            itemStyle: {
-              color: "#1B9E77",
-              borderColor: "#FFFFFF",
-              borderWidth: 1.5,
-            },
-            label: {
-              color: "#FFFFFF",
-              fontSize: 9,
-              fontWeight: 700,
-              formatter: "Min",
-            },
-            data: [{ coord: ["b=0.50", optPoint.deviationPct] }],
-          },
+          markPoint: isNdcg
+            ? undefined
+            : {
+                symbol: "pin",
+                symbolSize: 38,
+                itemStyle: { color: "#1B9E77", borderColor: "#FFFFFF", borderWidth: 1.5 },
+                label: { color: "#FFFFFF", fontSize: 9, fontWeight: 700, formatter: "Min" },
+                data: [{ coord: ["b=0.50", optPoint.deviationPct] }],
+              },
           markLine: {
             silent: true,
             symbol: ["none", "none"],
@@ -952,7 +1003,7 @@ export default function AnalyticsPanel() {
       chart.off("click", handleSeriesClick);
       zr.off("click", handleZrClick);
     };
-  }, [data, activeBIdx]);
+  }, [data, activeBIdx, curveRightMode]);
 
   // Cleanup kedua instance ECharts saat komponen unmount
   useEffect(() => {
@@ -989,6 +1040,9 @@ export default function AnalyticsPanel() {
     const animObj = { ...prevMetricsRef.current };
     const target = {
       deviation: Number(activePoint.deviationPct) || 0,
+      ndcg: Number(activePoint.ndcgAt10) || 0,
+      p10: Number(activePoint.precisionAt10) || 0,
+      map10: Number(activePoint.mapAt10) || 0,
       pendek: Number(activePoint.pendekPct) || 0,
       sedang: Number(activePoint.sedangPct) || 0,
       panjang: Number(activePoint.panjangPct) || 0,
@@ -998,6 +1052,9 @@ export default function AnalyticsPanel() {
     const numAnim = anime({
       targets: animObj,
       deviation: target.deviation,
+      ndcg: target.ndcg,
+      p10: target.p10,
+      map10: target.map10,
       pendek: target.pendek,
       sedang: target.sedang,
       panjang: target.panjang,
@@ -1007,6 +1064,9 @@ export default function AnalyticsPanel() {
       update: () => {
         setDisplayMetrics({
           deviation: Number(animObj.deviation.toFixed(2)),
+          ndcg: Number(animObj.ndcg.toFixed(4)),
+          p10: Number(animObj.p10.toFixed(4)),
+          map10: Number(animObj.map10.toFixed(4)),
           pendek: Math.round(animObj.pendek),
           sedang: Math.round(animObj.sedang),
           panjang: Math.round(animObj.panjang),
@@ -1046,7 +1106,6 @@ export default function AnalyticsPanel() {
     };
   }, [activePoint]);
 
-  // Handler Fokus Kartu Model (Sinkron ECharts + Anime.js pulse)
   const handleToggleModelFocus = (modelKey, event) => {
     setFocusedModel((prev) => (prev === modelKey ? null : modelKey));
     if (event?.currentTarget) {
@@ -1317,42 +1376,42 @@ export default function AnalyticsPanel() {
 
       {/* SECTION 2 & 3: APACHE ECHARTS + ANIME.JS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* GRAFIK 2: Sebaran Kategori Panjang Dokumen (ECharts Grouped / Diverging Bar) */}
+        {/* GRAFIK 2: Komparasi Top-10 (Proporsi Panjang | Deviasi | Kinerja IR) */}
         <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm sm:text-base font-bold text-[#1C1917] flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#9F1239]" />
-                Sebaran Kategori Panjang Dokumen Top-10
+                {lengthChartMode === "ir"
+                  ? "Perbandingan Kinerja Pemeringkatan (Top-10)"
+                  : "Sebaran Kategori Panjang Dokumen Top-10"}
               </h2>
               <p className="text-xs text-[#57534E] mt-0.5">
-                Arahkan kursor untuk rincian deviasi, klik legenda atau kartu model di bawah untuk fokus seri.
+                {lengthChartMode === "ir"
+                  ? "Evaluasi deterministik Precision@10, MAP@10, dan NDCG@10 pada 10 kueri uji."
+                  : "Arahkan kursor untuk rincian deviasi, klik kartu model di bawah untuk fokus seri."}
               </p>
             </div>
 
             <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setLengthChartMode("article")}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  lengthChartMode === "article"
-                    ? "bg-white text-[#9F1239] shadow-sm"
-                    : "text-[#57534E] hover:text-[#1C1917]"
-                }`}
-              >
-                Proporsi (%)
-              </button>
-              <button
-                type="button"
-                onClick={() => setLengthChartMode("deviation")}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  lengthChartMode === "deviation"
-                    ? "bg-white text-[#9F1239] shadow-sm"
-                    : "text-[#57534E] hover:text-[#1C1917]"
-                }`}
-              >
-                Deviasi (+/-)
-              </button>
+              {[
+                { id: "article", label: "Proporsi (%)" },
+                { id: "deviation", label: "Deviasi (+/-)" },
+                { id: "ir", label: "Kinerja IR" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setLengthChartMode(tab.id)}
+                  className={`px-2 py-1 rounded-md font-semibold transition ${
+                    lengthChartMode === tab.id
+                      ? "bg-white text-[#9F1239] shadow-sm"
+                      : "text-[#57534E] hover:text-[#1C1917]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -1387,10 +1446,12 @@ export default function AnalyticsPanel() {
                       <span className="truncate">{m.label}</span>
                     </span>
                     <span className="block font-mono font-extrabold text-sm mt-0.5 tabular-nums" style={{ color: m.color }}>
-                      {m.dev}%
+                      {lengthChartMode === "ir" ? `NDCG ${m.ndcg10.toFixed(4)}` : `${m.dev}%`}
                     </span>
                     <span className="block text-[10px] text-[#57534E] font-mono">
-                      Loyal {m.loyal}%
+                      {lengthChartMode === "ir"
+                        ? `P@10 ${m.p10.toFixed(2)} • MAP ${m.map10.toFixed(2)}`
+                        : `Loyal ${m.loyal}%`}
                     </span>
                   </button>
                 );
@@ -1398,7 +1459,7 @@ export default function AnalyticsPanel() {
           </div>
         </div>
 
-        {/* GRAFIK 3: Kurva Sensitivitas Parameter b (ECharts Multi-Series + Anime.js Scorecard) */}
+        {/* GRAFIK 3: Kurva Sensitivitas Parameter b (Dual Axis NDCG@10 | Deviasi Bias) */}
         <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -1407,23 +1468,50 @@ export default function AnalyticsPanel() {
                 Kurva Sensitivitas Parameter b (k₁ = 1,5)
               </h2>
               <p className="text-xs text-[#57534E] mt-0.5">
-                Klik titik kurva atau jalankan simulasi sweep untuk mengamati titik keseimbangan <i>b</i>.
+                Klik titik kurva atau jalankan simulasi sweep untuk melihat keseimbangan panjang & NDCG@10.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setSweepPlaying((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${
-                sweepPlaying
-                  ? "bg-[#9F1239] text-white border-[#9F1239] shadow-sm"
-                  : "bg-white text-[#1C1917] border-stone-200 hover:border-stone-300"
-              }`}
-              title="Jalankan simulasi otomatis pergeseran parameter b dari 0.00 hingga 1.00"
-            >
-              {sweepPlaying ? <Pause className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5 text-[#9F1239]" />}
-              {sweepPlaying ? "Hentikan Sweep" : "Simulasi Sweep b"}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setCurveRightMode("ndcg")}
+                  className={`px-2 py-1 rounded-md font-semibold transition ${
+                    curveRightMode === "ndcg"
+                      ? "bg-white text-[#9F1239] shadow-sm"
+                      : "text-[#57534E] hover:text-[#1C1917]"
+                  }`}
+                >
+                  NDCG@10
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCurveRightMode("deviation")}
+                  className={`px-2 py-1 rounded-md font-semibold transition ${
+                    curveRightMode === "deviation"
+                      ? "bg-white text-[#9F1239] shadow-sm"
+                      : "text-[#57534E] hover:text-[#1C1917]"
+                  }`}
+                >
+                  Deviasi (%)
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSweepPlaying((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${
+                  sweepPlaying
+                    ? "bg-[#9F1239] text-white border-[#9F1239] shadow-sm"
+                    : "bg-white text-[#1C1917] border-stone-200 hover:border-stone-300"
+                }`}
+                title="Jalankan simulasi otomatis pergeseran parameter b dari 0.00 hingga 1.00"
+              >
+                {sweepPlaying ? <Pause className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5 text-[#9F1239]" />}
+                {sweepPlaying ? "Jeda" : "Sweep"}
+              </button>
+            </div>
           </div>
 
           {/* Kanvas Apache ECharts */}
@@ -1459,11 +1547,11 @@ export default function AnalyticsPanel() {
 
           {/* Scorecard Detail Teranimasi Anime.js */}
           {activePoint && (
-            <div className="bg-[#FAF9F6] border border-stone-200/90 rounded-xl p-3 text-xs">
-              <div className="flex items-center justify-between mb-2">
+            <div className="bg-[#FAF9F6] border border-stone-200/90 rounded-xl p-3 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-[#1C1917] inline-flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-[#9F1239]" />
-                  Detail Titik b = {activePoint.b.toFixed(2)}
+                  Detail b = {activePoint.b.toFixed(2)}
                   {activePoint.b === 0.5 && (
                     <span
                       ref={optimalBadgeRef}
@@ -1473,8 +1561,16 @@ export default function AnalyticsPanel() {
                     </span>
                   )}
                 </span>
-                <span className="font-mono font-bold tabular-nums" style={{ color: CURVE_COLORS.deviation }}>
-                  Deviasi: {displayMetrics.deviation.toFixed(2)}%
+                <span className="font-mono text-[11px] tabular-nums flex items-center gap-2.5">
+                  <span className="text-[#57534E]">
+                    P@10 <b className="text-[#1C1917]">{displayMetrics.p10.toFixed(2)}</b>
+                  </span>
+                  <span className="text-[#57534E]">
+                    NDCG@10 <b style={{ color: CURVE_COLORS.accent }}>{displayMetrics.ndcg.toFixed(4)}</b>
+                  </span>
+                  <span className="font-bold" style={{ color: CURVE_COLORS.accent }}>
+                    Dev {displayMetrics.deviation.toFixed(2)}%
+                  </span>
                 </span>
               </div>
 
