@@ -138,9 +138,11 @@ export default function HomePage() {
   const [custSearch, setCustSearch] = useState("");
   const [custLoading, setCustLoading] = useState(false);
 
-  // Live Logs state
+  // Live Logs state + Konfirmasi Hapus Semua
   const [logs, setLogs] = useState([]);
   const [logsLoading, setLogsLoading] = useState(false);
+  const [showClearLogsConfirm, setShowClearLogsConfirm] = useState(false);
+  const [clearingAllLogs, setClearingAllLogs] = useState(false);
 
   const searchInputRef = useRef(null);
   const debounceTimerRef = useRef(null);
@@ -151,6 +153,7 @@ export default function HomePage() {
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
+        if (showClearLogsConfirm && !clearingAllLogs) setShowClearLogsConfirm(false);
         if (showFormula) setShowFormula(false);
         if (selectedCustomer) setSelectedCustomer(null);
         return;
@@ -160,6 +163,7 @@ export default function HomePage() {
         activeTab === "search" &&
         !showFormula &&
         !selectedCustomer &&
+        !showClearLogsConfirm &&
         document.activeElement?.tagName !== "INPUT" &&
         document.activeElement?.tagName !== "TEXTAREA" &&
         document.activeElement?.tagName !== "SELECT"
@@ -170,7 +174,7 @@ export default function HomePage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTab, showFormula, selectedCustomer]);
+  }, [activeTab, showFormula, selectedCustomer, showClearLogsConfirm, clearingAllLogs]);
 
   const groupedVocab = useMemo(() => {
     const groups = {};
@@ -295,6 +299,17 @@ export default function HomePage() {
   const handleDeleteLog = async (id) => {
     await fetch(id ? `/api/logs?id=${id}` : "/api/logs", { method: "DELETE" });
     fetchLogs();
+  };
+
+  const handleConfirmClearAllLogs = async () => {
+    setClearingAllLogs(true);
+    try {
+      await fetch("/api/logs", { method: "DELETE" });
+      setShowClearLogsConfirm(false);
+      await fetchLogs();
+    } finally {
+      setClearingAllLogs(false);
+    }
   };
 
   const handleAddToken = (tok, autoRun = true) => {
@@ -1387,7 +1402,7 @@ export default function HomePage() {
               {logs.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => handleDeleteLog(null)}
+                  onClick={() => setShowClearLogsConfirm(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-[#B45309] border border-amber-200 hover:bg-amber-100 transition"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Bersihkan Semua
@@ -1469,6 +1484,66 @@ export default function HomePage() {
         b={b}
         avgdl={stats?.avgDocLength || 21.27}
       />
+
+      {/* Pop-Up Konfirmasi Hapus Semua Riwayat */}
+      {showClearLogsConfirm && (
+        <div
+          className="fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !clearingAllLogs && setShowClearLogsConfirm(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="clear-logs-title"
+            className="bento-card max-w-md w-full p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-[#9F1239] flex items-center justify-center shrink-0">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 id="clear-logs-title" className="text-sm font-bold text-[#1C1917]">
+                  Hapus Semua Riwayat Pencarian?
+                </h3>
+                <p className="text-xs text-[#57534E] mt-1 leading-relaxed">
+                  Sebanyak <b className="text-[#1C1917]">{logs.length} catatan</b> di tabel{" "}
+                  <code className="font-mono bg-stone-100 px-1 py-0.5 rounded text-[11px]">search_logs</code>{" "}
+                  (Supabase PostgreSQL) akan dihapus secara permanen dan tidak dapat dikembalikan.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={clearingAllLogs}
+                onClick={() => setShowClearLogsConfirm(false)}
+                className="p-1 rounded-lg hover:bg-stone-100 text-stone-400 disabled:opacity-40"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                disabled={clearingAllLogs}
+                onClick={() => setShowClearLogsConfirm(false)}
+                className="btn-tactile-secondary px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={clearingAllLogs}
+                onClick={handleConfirmClearAllLogs}
+                className="btn-tactile-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {clearingAllLogs ? "Menghapus..." : "Ya, Hapus Semua"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Slide-Over Calculation Inspector Drawer (Explainable IR) */}
       {selectedCustomer && inspectorAudit && (
