@@ -6,6 +6,7 @@ import {
   AlertCircle, Trash2, Eye, X, BarChart3, RefreshCw, ChevronDown,
   ChevronUp, RotateCcw, Sparkles, ArrowUp, ArrowDown, Minus, Filter, Tag,
 } from "lucide-react";
+import AnalyticsPanel from "@/components/AnalyticsPanel";
 
 const PREFIX_META = {
   brand: { label: "Merek", badge: "bg-violet-100 text-violet-800 border-violet-200" },
@@ -323,6 +324,7 @@ export default function HomePage() {
               { id: "search", label: "Pencarian & Komparasi IR", Icon: Search },
               { id: "customers", label: "Eksplorasi Database Pelanggan", Icon: Users },
               { id: "logs", label: "Riwayat Query (Live DB)", Icon: History },
+              { id: "analytics", label: "Visualisasi Analitik", Icon: BarChart3 },
             ].map(({ id, label, Icon }) => (
               <button key={id} onClick={() => setActiveTab(id)} className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition ${activeTab === id ? "bg-indigo-600 text-white shadow-sm" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"}`}>
                 <Icon className="w-4 h-4" /> {label}
@@ -336,6 +338,7 @@ export default function HomePage() {
           )}
         </div>
 
+        {activeTab === "analytics" && <AnalyticsPanel />}
         {activeTab === "search" && (
           <div className="space-y-5">
             <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3.5">
