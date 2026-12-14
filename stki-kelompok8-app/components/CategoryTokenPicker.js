@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import anime from "animejs";
-import { ChevronDown, Check, Plus, Search, X } from "lucide-react";
+import { ChevronDown, Check, Plus, Search } from "lucide-react";
+import AnimatedCloseButton from "@/components/AnimatedCloseButton";
 
 export default function CategoryTokenPicker({
   prefixMeta,
@@ -92,7 +93,7 @@ export default function CategoryTokenPicker({
 
   return (
     <div className="space-y-2">
-      {/* Barisan Pill Kategori Modern (menggantikan native <select> OS) */}
+      {/* Barisan Pill Kategori Modern */}
       <div className="flex flex-wrap gap-1.5">
         {Object.entries(prefixMeta).map(([prefix, meta]) => {
           const isOpen = openPrefix === prefix;
@@ -142,14 +143,12 @@ export default function CategoryTokenPicker({
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#57534E]">
               Pilih {prefixMeta[openPrefix]?.label} ({(groupedVocab[openPrefix] || []).length})
             </span>
-            <button
-              type="button"
+            <AnimatedCloseButton
+              size="sm"
               onClick={() => setOpenPrefix(null)}
-              className="p-0.5 rounded-md text-stone-400 hover:text-[#1C1917] hover:bg-stone-200/60 transition"
+              ariaLabel="Tutup daftar kategori"
               title="Tutup daftar"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            />
           </div>
 
           {(groupedVocab[openPrefix] || []).length > 6 && (
