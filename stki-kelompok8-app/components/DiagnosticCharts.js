@@ -89,32 +89,36 @@ export default function DiagnosticCharts({ data }) {
   const lengthHistogram = data?.lengthHistogram || [];
   const docStats = data?.docLengthStats || null;
 
-  // Tunda animasi ECharts hingga masing-masing grafik masuk viewport pengguna
+  // Tunda animasi ECharts hingga panel masuk viewport dan stabil (220ms) agar menggambar perlahan dari kosong
   useEffect(() => {
     const elK = kmeansElRef.current;
     const elH = histElRef.current;
     if (!elK && !elH) return;
+    const timers = [];
 
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           if (entry.target === elK) {
-            setKmeansInView(true);
             io.unobserve(elK);
+            timers.push(setTimeout(() => setKmeansInView(true), 220));
           }
           if (entry.target === elH) {
-            setHistInView(true);
             io.unobserve(elH);
+            timers.push(setTimeout(() => setHistInView(true), 220));
           }
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.28 }
     );
 
     if (elK) io.observe(elK);
     if (elH) io.observe(elH);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      timers.forEach(clearTimeout);
+    };
   }, []);
 
   // Hitung avgdl akurat langsung dari histogram jika field avgdl dari API belum terisi
@@ -143,6 +147,9 @@ export default function DiagnosticCharts({ data }) {
     const inertiaSeries = {
       name: "WCSS / Inertia",
       type: "line",
+      animationDuration: 2000,
+      animationEasing: "cubicInOut",
+      animationDelay: 120,
       yAxisIndex: 0,
       symbol: "circle",
       symbolSize: (_, params) => (filtered[params.dataIndex]?.k === 3 ? 12 : 7),
@@ -158,6 +165,9 @@ export default function DiagnosticCharts({ data }) {
       emphasis: { scale: 1.3 },
       markLine: {
         silent: true,
+        animation: true,
+        animationDelay: 1450,
+        animationDuration: 750,
         symbol: ["none", "none"],
         lineStyle: { color: "#D62728", width: 1.6, type: "dashed" },
         label: {
@@ -178,6 +188,9 @@ export default function DiagnosticCharts({ data }) {
     const silhouetteSeries = {
       name: "Silhouette Score",
       type: "line",
+      animationDuration: 2100,
+      animationEasing: "cubicInOut",
+      animationDelay: isDual ? 420 : 120,
       yAxisIndex: isDual ? 1 : 0,
       symbol: "rect",
       symbolSize: (_, params) => (filtered[params.dataIndex]?.k === 3 ? 12 : 7),
@@ -195,6 +208,9 @@ export default function DiagnosticCharts({ data }) {
         ? {
             markLine: {
               silent: true,
+              animation: true,
+              animationDelay: 1450,
+              animationDuration: 750,
               symbol: ["none", "none"],
               lineStyle: { color: "#D62728", width: 1.6, type: "dashed" },
               label: {
@@ -215,8 +231,9 @@ export default function DiagnosticCharts({ data }) {
     };
 
     const option = {
-      animationDuration: 1050,
-      animationEasing: "cubicOut",
+      animation: true,
+      animationDuration: 2100,
+      animationEasing: "cubicInOut",
       textStyle: {
         fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
       },
@@ -376,6 +393,7 @@ export default function DiagnosticCharts({ data }) {
       series: isDual ? [inertiaSeries, silhouetteSeries] : isElbow ? [inertiaSeries] : [silhouetteSeries],
     };
 
+    chart.clear();
     chart.setOption(option, true);
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
@@ -409,7 +427,8 @@ export default function DiagnosticCharts({ data }) {
       });
 
       const option = {
-        animationDuration: 850,
+        animation: true,
+        animationDuration: 1450,
         animationEasing: "cubicOut",
         textStyle: {
           fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
@@ -525,7 +544,7 @@ export default function DiagnosticCharts({ data }) {
             name: "Sebaran Kuartil",
             type: "boxplot",
             boxWidth: [26, 48],
-            animationDelay: (idx) => idx * 120,
+            animationDelay: (idx) => 160 + idx * 240,
             data: boxResults.map((b) => ({
               value: b.stats,
               itemStyle: {
@@ -540,7 +559,7 @@ export default function DiagnosticCharts({ data }) {
             type: "scatter",
             symbol: "circle",
             symbolSize: 8,
-            animationDelay: (idx) => 360 + idx * 90,
+            animationDelay: (idx) => 980 + idx * 140,
             data: outlierPoints,
             itemStyle: {
               color: "#FFFFFF",
@@ -551,6 +570,7 @@ export default function DiagnosticCharts({ data }) {
         ],
       };
 
+      chart.clear();
       chart.setOption(option, true);
       const ro = new ResizeObserver(() => chart.resize());
       ro.observe(el);
@@ -602,7 +622,8 @@ export default function DiagnosticCharts({ data }) {
     }
 
     const option = {
-      animationDuration: 900,
+      animation: true,
+      animationDuration: 1450,
       animationEasing: "cubicOut",
       textStyle: {
         fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
@@ -687,7 +708,7 @@ export default function DiagnosticCharts({ data }) {
           name: "Jumlah Pelanggan",
           type: "bar",
           barWidth: "66%",
-          animationDelay: (idx) => idx * 65,
+          animationDelay: (idx) => 120 + idx * 115,
           data: lengthHistogram.map((d) => ({
             value: d.count,
             itemStyle: {
@@ -714,6 +735,7 @@ export default function DiagnosticCharts({ data }) {
       ],
     };
 
+    chart.clear();
     chart.setOption(option, true);
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
