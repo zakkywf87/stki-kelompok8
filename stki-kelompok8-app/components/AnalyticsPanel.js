@@ -97,6 +97,8 @@ export default function AnalyticsPanel() {
   const lengthChartInstRef = useRef(null);
   const curveChartElRef = useRef(null);
   const curveChartInstRef = useRef(null);
+  const prevLengthModeRef = useRef(null);
+  const prevCurveModeRef = useRef(null);
 
   // Refs Anime.js (KPI Cards & Animated Scorecard)
   const modelCardsWrapRef = useRef(null);
@@ -179,33 +181,37 @@ export default function AnalyticsPanel() {
     return () => anim.pause();
   }, [data, kmeansViewMode]);
 
-  // Tunda animasi Grafik 2 & Grafik 3 hingga pengguna men-scroll ke panel bawah
+  // Tunda animasi Grafik 2 & Grafik 3 hingga panel masuk viewport dan stabil (220ms) agar menggambar perlahan dari kosong
   useEffect(() => {
     if (!data) return;
     const elL = lengthChartElRef.current;
     const elC = curveChartElRef.current;
     if (!elL && !elC) return;
+    const timers = [];
 
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           if (entry.target === elL) {
-            setLengthInView(true);
             io.unobserve(elL);
+            timers.push(setTimeout(() => setLengthInView(true), 220));
           }
           if (entry.target === elC) {
-            setCurveInView(true);
             io.unobserve(elC);
+            timers.push(setTimeout(() => setCurveInView(true), 220));
           }
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.28 }
     );
 
     if (elL) io.observe(elL);
     if (elC) io.observe(elC);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      timers.forEach(clearTimeout);
+    };
   }, [data]);
 
   // Auto-rotate 3D Scatter
@@ -476,9 +482,10 @@ export default function AnalyticsPanel() {
     const activeModels = isArticle ? modelSeries : modelSeries.filter((m) => m.key !== "baseline");
 
     const option = {
-      animationDuration: 920,
+      animation: true,
+      animationDuration: 1450,
       animationEasing: "cubicOut",
-      animationDelay: (idx) => idx * 75,
+      animationDelay: (idx) => 120 + idx * 140,
       animationDurationUpdate: 520,
       animationEasingUpdate: "cubicInOut",
       textStyle: {
@@ -640,7 +647,7 @@ export default function AnalyticsPanel() {
           lineStyle: { color: "#E7E5E4", type: "dashed" },
         },
       },
-      series: activeModels.map((m) => {
+      series: activeModels.map((m, seriesIdx) => {
         const isDimmed = focusedModel && focusedModel !== m.key;
         const seriesData = catKeys.map((ck) => {
           const val = isIR
@@ -669,6 +676,9 @@ export default function AnalyticsPanel() {
           barGap: "14%",
           barMaxWidth: isArticle ? 28 : 34,
           universalTransition: true,
+          animationDuration: 1450,
+          animationEasing: "cubicOut",
+          animationDelay: (idx) => 120 + idx * 160 + seriesIdx * 130,
           data: seriesData,
           itemStyle: {
             color: m.color,
@@ -717,6 +727,10 @@ export default function AnalyticsPanel() {
       }),
     };
 
+    if (prevLengthModeRef.current !== lengthChartMode) {
+      chart.clear();
+      prevLengthModeRef.current = lengthChartMode;
+    }
     chart.setOption(option, true);
 
     const ro = new ResizeObserver(() => {
@@ -756,8 +770,11 @@ export default function AnalyticsPanel() {
     const optPoint = curve.find((d) => d.b === 0.5) || curve[2];
 
     const option = {
-      animationDuration: 1150,
-      animationEasing: "cubicOut",
+      animation: true,
+      animationDuration: 2100,
+      animationEasing: "cubicInOut",
+      animationDurationUpdate: 480,
+      animationEasingUpdate: "cubicOut",
       textStyle: {
         fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
       },
@@ -913,6 +930,8 @@ export default function AnalyticsPanel() {
         {
           name: "Pendek (%)",
           type: "line",
+          animationDuration: 1950,
+          animationDelay: 100,
           yAxisIndex: 0,
           symbol: "circle",
           symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 11 : 7),
@@ -925,6 +944,8 @@ export default function AnalyticsPanel() {
         {
           name: "Sedang (%)",
           type: "line",
+          animationDuration: 1950,
+          animationDelay: 320,
           yAxisIndex: 0,
           symbol: "rect",
           symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 11 : 7),
@@ -937,6 +958,8 @@ export default function AnalyticsPanel() {
         {
           name: "Panjang (%)",
           type: "line",
+          animationDuration: 1950,
+          animationDelay: 540,
           yAxisIndex: 0,
           symbol: "triangle",
           symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 12 : 8),
@@ -949,6 +972,8 @@ export default function AnalyticsPanel() {
         {
           name: isNdcg ? "NDCG@10 (kanan)" : "Total Deviasi Bias (%)",
           type: "line",
+          animationDuration: 2050,
+          animationDelay: 780,
           yAxisIndex: isNdcg ? 1 : 0,
           symbol: "diamond",
           symbolSize: (_, params) => (params.dataIndex === activeBIdx ? 13 : 9),
@@ -976,6 +1001,9 @@ export default function AnalyticsPanel() {
               },
           markLine: {
             silent: true,
+            animation: true,
+            animationDelay: 1550,
+            animationDuration: 700,
             symbol: ["none", "none"],
             data: [
               {
@@ -1018,6 +1046,10 @@ export default function AnalyticsPanel() {
       ],
     };
 
+    if (prevCurveModeRef.current !== curveRightMode) {
+      chart.clear();
+      prevCurveModeRef.current = curveRightMode;
+    }
     chart.setOption(option, true);
 
     const handleSeriesClick = (params) => {
