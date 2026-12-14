@@ -73,7 +73,6 @@ export default function IRMotionLayer({
     if (prefersReducedMotion()) return;
 
     const rafId = requestAnimationFrame(() => {
-      // Animasi tombol tab aktif di navbar
       const activeNavBtn = document.querySelector("header nav button.bg-white");
       if (activeNavBtn) {
         anime.remove(activeNavBtn);
@@ -86,7 +85,6 @@ export default function IRMotionLayer({
         });
       }
 
-      // Animasi masuk konten tab dengan arah geser yang halus
       const tabContainers = document.querySelectorAll("main > div");
       if (tabContainers.length) {
         anime.remove(tabContainers);
@@ -105,7 +103,7 @@ export default function IRMotionLayer({
     return () => cancelAnimationFrame(rafId);
   }, [activeTab]);
 
-  // 3. Animasi otomatis saat konten asynchronous selesai dimuat pada Tab Analitik 3D, Database, dan Riwayat
+  // 3. Animasi otomatis + Scroll-Reveal (IntersectionObserver) pada Tab Analitik Visual, Database, dan Riwayat
   useEffect(() => {
     if (prefersReducedMotion()) return;
     if (activeTab !== "analytics" && activeTab !== "customers" && activeTab !== "logs") return;
@@ -113,40 +111,106 @@ export default function IRMotionLayer({
     const mainEl = document.querySelector("main");
     if (!mainEl) return;
 
-    let analyticsAnimated = false;
+    let analyticsBound = false;
     let lastTableSig = "";
     let debounceTimer = null;
+    let io = null;
+
+    const revealAnalyticsCard = (card, staggerDelay = 0) => {
+      card.dataset.revealed = "1";
+      anime.remove(card);
+      anime({
+        targets: card,
+        translateY: [26, 0],
+        opacity: [0, 1],
+        scale: [0.98, 1],
+        delay: staggerDelay,
+        duration: 640,
+        easing: "easeOutExpo",
+        complete: () => clearInlineStyles(card),
+      });
+
+      // Animasi halus area visualisasi (canvas / svg ECharts) di dalam kartu
+      const visuals = card.querySelectorAll("canvas, svg[data-zr-dom-id], .echarts-for-react");
+      if (visuals.length) {
+        anime.remove(visuals);
+        anime({
+          targets: visuals,
+          scale: [0.96, 1],
+          opacity: [0, 1],
+          delay: staggerDelay + 110,
+          duration: 560,
+          easing: "easeOutCubic",
+          complete: () => clearInlineStyles(visuals),
+        });
+      }
+
+      // Stagger halus kartu ringkasan / tabel di bagian bawah panel
+      const subCards = card.querySelectorAll(".grid > div, .grid > button, tbody tr");
+      if (subCards.length) {
+        const subset = Array.from(subCards).slice(0, 8);
+        anime.remove(subset);
+        anime({
+          targets: subset,
+          translateY: [10, 0],
+          opacity: [0, 1],
+          delay: anime.stagger(40, { start: staggerDelay + 140 }),
+          duration: 440,
+          easing: "easeOutExpo",
+          complete: () => clearInlineStyles(subset),
+        });
+      }
+    };
+
+    const bindAnalyticsScrollReveal = () => {
+      const hasSkeleton = mainEl.querySelector(".skeleton-shimmer");
+      if (hasSkeleton || analyticsBound) return;
+
+      const cards = Array.from(mainEl.querySelectorAll("main > div .bento-card"));
+      if (!cards.length) return;
+      analyticsBound = true;
+
+      // Siapkan seluruh kartu dalam posisi awal tersembunyi lembut
+      cards.forEach((card) => {
+        if (card.dataset.revealed === "1") return;
+        card.style.opacity = "0";
+        card.style.transform = "translateY(26px) scale(0.98)";
+      });
+
+      io = new IntersectionObserver(
+        (entries) => {
+          const entering = entries
+            .filter((entry) => entry.isIntersecting && entry.target.dataset.revealed !== "1")
+            .map((entry) => entry.target);
+
+          entering.forEach((card, idx) => {
+            io?.unobserve(card);
+            revealAnalyticsCard(card, idx * 120);
+          });
+        },
+        {
+          threshold: 0.12,
+          rootMargin: "0px 0px -30px 0px",
+        }
+      );
+
+      cards.forEach((card) => {
+        if (card.dataset.revealed !== "1") {
+          io.observe(card);
+        }
+      });
+    };
 
     const animateLoadedTabContent = () => {
-      // A. Tab Analitik 3D: stagger 5 kartu bento setelah skeleton selesai
       if (activeTab === "analytics") {
-        const hasSkeleton = mainEl.querySelector(".skeleton-shimmer");
-        if (hasSkeleton || analyticsAnimated) return;
-
-        const cards = mainEl.querySelectorAll("main > div .bento-card");
-        if (!cards.length) return;
-        analyticsAnimated = true;
-
-        anime.remove(cards);
-        anime({
-          targets: cards,
-          translateY: [16, 0],
-          opacity: [0, 1],
-          scale: [0.985, 1],
-          delay: anime.stagger(85, { start: 30 }),
-          duration: 540,
-          easing: "easeOutExpo",
-          complete: () => clearInlineStyles(cards),
-        });
+        bindAnalyticsScrollReveal();
         return;
       }
 
-      // B. Tab Database & Tab Riwayat: kaskade baris tabel setelah data Supabase masuk / halaman berubah
       if (activeTab === "customers" || activeTab === "logs") {
         const rows = mainEl.querySelectorAll("main > div table tbody tr");
         if (!rows.length) return;
 
-        // Jangan animasikan baris pesan loading/kosong (1 kolom colSpan)
         const firstRowCells = rows[0]?.querySelectorAll("td")?.length || 0;
         if (firstRowCells <= 1) return;
 
@@ -154,7 +218,6 @@ export default function IRMotionLayer({
         if (sig === lastTableSig) return;
         lastTableSig = sig;
 
-        // Batasi stagger agar halaman dengan banyak baris tetap responsif & cepat
         const targets = Array.from(rows).slice(0, 25);
         anime.remove(targets);
         anime({
@@ -169,7 +232,6 @@ export default function IRMotionLayer({
       }
     };
 
-    // Jalankan sekali saat mount (jika data sudah siap di cache)
     const initialRaf = requestAnimationFrame(animateLoadedTabContent);
 
     const observer = new MutationObserver(() => {
@@ -183,6 +245,7 @@ export default function IRMotionLayer({
       cancelAnimationFrame(initialRaf);
       if (debounceTimer) clearTimeout(debounceTimer);
       observer.disconnect();
+      io?.disconnect();
     };
   }, [activeTab]);
 
