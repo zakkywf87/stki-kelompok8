@@ -3,21 +3,75 @@ import { loadCorpusFromSupabase, runComparativeSearch, BENCHMARK_QUERIES } from 
 
 export const dynamic = "force-dynamic";
 
+// Hasil evaluasi klastering K-Means (StandardScaler RFM, k = 1..10)
+const KMEANS_EVALUATION = [
+  { k: 1, inertia: 9873.0, silhouette: null, dbi: null },
+  { k: 2, inertia: 6052.67, silhouette: 0.3468, dbi: 1.115 },
+  { k: 3, inertia: 4162.9, silhouette: 0.3554, dbi: 0.9879, optimal: true },
+  { k: 4, inertia: 3364.9, silhouette: 0.3343, dbi: 1.0394 },
+  { k: 5, inertia: 2925.02, silhouette: 0.3272, dbi: 1.0825 },
+  { k: 6, inertia: 2571.95, silhouette: 0.3028, dbi: null },
+  { k: 7, inertia: 2252.93, silhouette: 0.3143, dbi: null },
+  { k: 8, inertia: 2053.55, silhouette: 0.2982, dbi: null },
+  { k: 9, inertia: 1880.75, silhouette: 0.2989, dbi: null },
+  { k: 10, inertia: 1747.37, silhouette: 0.2974, dbi: 1.0351 },
+];
+
 export async function GET() {
   try {
     const corpus = await loadCorpusFromSupabase();
     const baseline = corpus.stats.baselineLengthPct;
+    const totalDocs = corpus.docs.length || 1;
 
     // 1. Sampel terstratifikasi (~600 titik) untuk Scatter Plot 3D RFM K-Means
+    //    + Agregasi langsung distribusi panjang dokumen (Histogram 7..70 token)
     const byCluster = { 1: [], 2: [], 3: [] };
+    const lengthCountMap = new Map();
+    const categoryCounts = { Pendek: 0, Sedang: 0, Panjang: 0 };
+    const allLengths = [];
     let maxR = 1, maxF = 1, maxM = 1;
+
     for (const d of corpus.docs) {
       const m = d.meta;
       if (m.recency_days > maxR) maxR = m.recency_days;
       if (m.frequency > maxF) maxF = m.frequency;
       if (m.monetary > maxM) maxM = m.monetary;
       if (byCluster[m.cluster_id]) byCluster[m.cluster_id].push(m);
+
+      const len = Number(m.doc_length) || 0;
+      allLengths.push(len);
+      lengthCountMap.set(len, (lengthCountMap.get(len) || 0) + 1);
+      if (categoryCounts[m.length_category] !== undefined) {
+        categoryCounts[m.length_category]++;
+      }
     }
+
+    allLengths.sort((a, b) => a - b);
+    const getPercentile = (arr, p) => {
+      if (!arr.length) return 0;
+      const idx = Math.min(arr.length - 1, Math.floor((p / 100) * arr.length));
+      return arr[idx];
+    };
+
+    const lengthHistogram = Array.from(lengthCountMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([length, count]) => ({
+        length,
+        count,
+        pct: Number(((count / totalDocs) * 100).toFixed(2)),
+        category: length <= 14 ? "Pendek" : length <= 28 ? "Sedang" : "Panjang",
+      }));
+
+    const docLengthStats = {
+      totalDocs: corpus.docs.length,
+      min: allLengths[0] || 0,
+      max: allLengths[allLengths.length - 1] || 0,
+      avgdl: Number((corpus.stats.avgdl || 0).toFixed(2)),
+      median: getPercentile(allLengths, 50),
+      p33: getPercentile(allLengths, 33),
+      p67: getPercentile(allLengths, 67),
+      categoryCounts,
+    };
 
     const rfmPoints = [];
     const centroids = {};
@@ -135,6 +189,9 @@ export async function GET() {
       bounds: { maxR, maxF, maxM },
       centroids,
       rfmPoints,
+      kmeansEval: KMEANS_EVALUATION,
+      lengthHistogram,
+      docLengthStats,
       tfidfAgg: {
         pendekPct: tfPendek,
         sedangPct: tfSedang,
