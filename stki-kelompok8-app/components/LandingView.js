@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import anime from "animejs";
-import * as echarts from "echarts";
 import {
   ArrowDown,
   ArrowRight,
@@ -13,67 +12,98 @@ import {
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 
-const B_STEPS = [
+const STAGE_CHAPTERS = [
   {
-    b: 0.0,
-    label: "0.00",
-    pendek: 1,
-    sedang: 17,
-    panjang: 82,
-    deviation: 128.88,
-    ndcg: 0.9672,
-    p10: 1.0,
-    loyal: 58,
-    note: "Tanpa penalti panjang — profil panjang mendominasi 82%.",
+    id: "clockwork",
+    num: "01",
+    accent: "#B45309",
+    titleTop: "Presisi Normalisasi",
+    titleBottom: "Parameter b",
+    desc: "Mengatur penalti panjang dokumen b secara presisi agar profil pelanggan pendek, sedang, dan panjang tampil proporsional.",
+    bullets: [
+      "DEVIASI BIAS TURUN 89,46% → 12,54%",
+      "KLASTER LOYAL NAIK 14% → 41%",
+      "TITIK OPTIMAL b = 0,50 (k₁ = 1,5)",
+    ],
+    codeLines: [
+      { text: "// Okapi BM25 Optimal", cls: "text-stone-400" },
+      { text: "evaluateBM25({", cls: "text-[#1D4ED8] font-semibold" },
+      { text: "  k1: 1.5, b: 0.50,", cls: "text-[#9F1239] font-semibold" },
+      { text: "  avgdl: 21.27,", cls: "text-[#B45309]" },
+      { text: "  deviasi: '12.54%',", cls: "text-[#15803D] font-semibold" },
+      { text: "})", cls: "text-[#1D4ED8] font-semibold" },
+    ],
   },
   {
-    b: 0.25,
-    label: "0.25",
-    pendek: 12,
-    sedang: 37,
-    panjang: 51,
-    deviation: 66.88,
-    ndcg: 0.9553,
-    p10: 1.0,
-    loyal: 52,
-    note: "Penalti ringan — profil panjang mulai turun ke 51%.",
+    id: "stagger",
+    num: "02",
+    accent: "#1D4ED8",
+    titleTop: "Distribusi Korpus",
+    titleBottom: "3.291 Profil",
+    desc: "10.000 transaksi e-commerce diagregasi menjadi 3.291 profil dokumen terstruktur dengan 71 token fitur berprefiks.",
+    bullets: [
+      "PENDEK (7–14 TOKEN): 42,27%",
+      "SEDANG (15–28 TOKEN): 40,17%",
+      "PANJANG (29–70 TOKEN): 17,56%",
+    ],
+    codeLines: [
+      { text: "// Representasi Dokumen", cls: "text-stone-400" },
+      { text: "buildCorpus({", cls: "text-[#1D4ED8] font-semibold" },
+      { text: "  transaksi: 10000,", cls: "text-[#1C1917]" },
+      { text: "  profilUnik: 3291,", cls: "text-[#9F1239] font-semibold" },
+      { text: "  kosakata: '71 token',", cls: "text-[#15803D] font-semibold" },
+      { text: "})", cls: "text-[#1D4ED8] font-semibold" },
+    ],
   },
   {
-    b: 0.5,
-    label: "0.50*",
-    pendek: 36,
-    sedang: 42,
-    panjang: 22,
-    deviation: 12.54,
-    ndcg: 0.8878,
-    p10: 1.0,
-    loyal: 41,
-    note: "Titik keseimbangan optimal — deviasi terendah & Loyal 41%.",
+    id: "kmeans3d",
+    num: "03",
+    accent: "#9F1239",
+    titleTop: "Segmentasi 3D",
+    titleBottom: "K-Means RFM",
+    desc: "Pemetaan pelanggan ke dalam tiga klaster nilai (Loyal, Reguler, Berisiko) berbasis Recency, Frequency, dan Monetary.",
+    bullets: [
+      "KLASTER 1 LOYAL: 853 PROFIL (25,9%)",
+      "KLASTER 2 REGULER: 1.636 PROFIL (49,7%)",
+      "SILHOUETTE 0,3554 • DBI 0,9879",
+    ],
+    codeLines: [
+      { text: "// Validasi K-Means (k=3)", cls: "text-stone-400" },
+      { text: "clusterRFM({", cls: "text-[#9F1239] font-semibold" },
+      { text: "  k: 3, scaler: 'Z-Score',", cls: "text-[#1C1917]" },
+      { text: "  silhouette: 0.3554,", cls: "text-[#15803D] font-semibold" },
+      { text: "  inertia: 4162.90,", cls: "text-[#B45309]" },
+      { text: "})", cls: "text-[#9F1239] font-semibold" },
+    ],
   },
   {
-    b: 0.75,
-    label: "0.75",
-    pendek: 55,
-    sedang: 41,
-    panjang: 4,
-    deviation: 27.12,
-    ndcg: 0.8036,
-    p10: 0.92,
-    loyal: 24,
-    note: "Standar BM25 — profil panjang mulai tertekan hingga 4%.",
+    id: "metrics",
+    num: "04",
+    accent: "#15803D",
+    titleTop: "Terbukti Unggul",
+    titleBottom: "di 10 Kueri Uji",
+    desc: "Pengujian deterministik pada metrik utama Information Retrieval menunjukkan lonjakan stabil pada BM25 (b = 0,50).",
+    bullets: [
+      "PRECISION@10: 0,80 → 1,00",
+      "MAP@10: 0,73 → 1,00",
+      "NDCG@10: 0,5921 → 0,8878",
+    ],
+    codeLines: [
+      { text: "// Evaluasi Agregat Top-10", cls: "text-stone-400" },
+      { text: "benchmarkIR({", cls: "text-[#15803D] font-semibold" },
+      { text: "  precision10: 1.0000,", cls: "text-[#15803D] font-bold" },
+      { text: "  map10: 1.0000,", cls: "text-[#15803D] font-bold" },
+      { text: "  ndcg10: 0.8878,", cls: "text-[#9F1239] font-semibold" },
+      { text: "})", cls: "text-[#15803D] font-semibold" },
+    ],
   },
-  {
-    b: 1.0,
-    label: "1.00",
-    pendek: 89,
-    sedang: 11,
-    panjang: 0,
-    deviation: 93.46,
-    ndcg: 0.5111,
-    p10: 0.78,
-    loyal: 12,
-    note: "Penalti penuh — bias ekstrem dokumen pendek (89%).",
-  },
+];
+
+const NAV_ITEMS = [
+  { id: "sec-hero", label: "01 Beranda" },
+  { id: "sec-stage", label: "02 Mesin IR" },
+  { id: "sec-modules", label: "03 Arsitektur" },
+  { id: "sec-start", label: "04 Mulai" },
 ];
 
 const TEAM_MEMBERS = [
@@ -83,20 +113,16 @@ const TEAM_MEMBERS = [
   "Sathiul Inayah",
 ];
 
-const CHAPTERS = [
-  { id: "ch-hero", label: "01 Ruang 3D" },
-  { id: "ch-dial", label: "02 Parameter b" },
-  { id: "ch-chart", label: "03 Kinerja IR" },
-  { id: "ch-modules", label: "04 Modul & Tim" },
-];
+const DIAL_TICKS = Array.from({ length: 72 }, (_, i) => i);
+const SCRUB_TICKS = Array.from({ length: 36 }, (_, i) => i);
 
-// Pembangkit deterministik 135 partikel 3D untuk 3 klaster K-Means
-function generateClusterParticles() {
+// Pembangkit deterministik partikel 3D untuk 3 klaster K-Means
+function createClusterNodes() {
   const nodes = [];
   const centers = [
-    { cid: 1, color: "#15803D", cx: -0.62, cy: 0.26, cz: 0.24 }, // Loyal
-    { cid: 2, color: "#1D4ED8", cx: 0.56, cy: 0.34, cz: -0.2 }, // Reguler
-    { cid: 3, color: "#D97706", cx: 0.04, cy: -0.62, cz: 0.14 }, // Berisiko
+    { cid: 1, color: "#15803D", cx: -0.58, cy: 0.28, cz: 0.22 },
+    { cid: 2, color: "#1D4ED8", cx: 0.54, cy: 0.3, cz: -0.2 },
+    { cid: 3, color: "#D97706", cx: 0.04, cy: -0.58, cz: 0.14 },
   ];
   let seed = 88;
   const rand = () => {
@@ -104,17 +130,17 @@ function generateClusterParticles() {
     return (seed - 1) / 2147483646;
   };
   for (const c of centers) {
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 42; i++) {
       const u = rand() * Math.PI * 2;
       const v = Math.acos(2 * rand() - 1);
-      const r = 0.14 + rand() * 0.36;
+      const r = 0.12 + rand() * 0.34;
       nodes.push({
         cid: c.cid,
         color: c.color,
         bx: c.cx + r * Math.sin(v) * Math.cos(u),
         by: c.cy + r * Math.sin(v) * Math.sin(u),
         bz: c.cz + r * Math.cos(v),
-        size: 1.9 + rand() * 2.3,
+        size: 1.8 + rand() * 2.1,
         phase: rand() * Math.PI * 2,
       });
     }
@@ -122,8 +148,7 @@ function generateClusterParticles() {
   return { nodes, centers };
 }
 
-const ORBITAL_DATA = generateClusterParticles();
-const DIAL_TICKS = Array.from({ length: 60 }, (_, i) => i);
+const CLUSTER_3D = createClusterNodes();
 
 function project3D(x, y, z, yaw, pitch, cx, cy, scale) {
   const cosY = Math.cos(yaw);
@@ -136,7 +161,7 @@ function project3D(x, y, z, yaw, pitch, cx, cy, scale) {
   const y2 = y * cosP - z1 * sinP;
   const z2 = y * sinP + z1 * cosP;
 
-  const dist = 3.5;
+  const dist = 3.6;
   const persp = dist / (dist - z2);
   return {
     sx: cx + x1 * scale * persp,
@@ -147,95 +172,79 @@ function project3D(x, y, z, yaw, pitch, cx, cy, scale) {
 }
 
 export default function LandingView({ onEnterApp, stats }) {
-  const [activeChapter, setActiveChapter] = useState("ch-hero");
-  const [bIdx, setBIdx] = useState(2); // Default b = 0.50*
-  const [chartVisible, setChartVisible] = useState(false);
+  const [activeNav, setActiveNav] = useState("sec-hero");
+  const [stageIdx, setStageIdx] = useState(0);
+  const [stageProgress, setStageProgress] = useState(0);
 
-  const [dialNums, setDialNums] = useState({
-    dev: 12.54,
-    ndcg: 0.8878,
-    pendek: 36,
-    sedang: 42,
-    panjang: 22,
-    loyal: 41,
-  });
-
+  const heroWrapRef = useRef(null);
   const heroCanvasRef = useRef(null);
-  const heroTextRef = useRef(null);
-  const dialSecRef = useRef(null);
-  const dialSvgRef = useRef(null);
-  const chartSecRef = useRef(null);
-  const echartElRef = useRef(null);
-  const echartInstRef = useRef(null);
-  const modulesSecRef = useRef(null);
+  const stageTrackRef = useRef(null);
+  const stageCanvasRef = useRef(null);
+  const stageDialRef = useRef(null);
+  const stageTextRef = useRef(null);
+  const stageCodeRef = useRef(null);
+  const modulesRef = useRef(null);
+  const startRef = useRef(null);
 
-  const prevDialRef = useRef({
-    dev: 12.54,
-    ndcg: 0.8878,
-    pendek: 36,
-    sedang: 42,
-    panjang: 22,
-    loyal: 41,
-  });
+  const stageProgressRef = useRef(0);
+  const stageIdxRef = useRef(0);
 
-  const sphereRef = useRef({
-    reveal: 0.08,
-    yaw: 0.45,
-    pitch: 0.25,
-    hoverYaw: 0,
-    hoverPitch: 0,
+  const heroEngineRef = useRef({
+    reveal: 0.12,
+    yaw: 0.55,
+    pitch: 0.24,
     dragging: false,
     lastX: 0,
     lastY: 0,
   });
 
-  const activeB = B_STEPS[bIdx] || B_STEPS[2];
   const totalCustomers = stats?.totalCustomers
     ? stats.totalCustomers.toLocaleString("id-ID")
     : "3.291";
-  const avgDocLength = stats?.avgDocLength ?? 21.27;
+
+  const activeChapter = STAGE_CHAPTERS[stageIdx] || STAGE_CHAPTERS[0];
 
   // =========================================================================
-  // 1. HERO ENTRANCE TIMELINE (ANIME.JS) + BORDERLESS 3D ORBITAL CANVAS
+  // 1. HERO ENTRANCE (ANIME.JS) + 3D TECHNICAL WIREFRAME PIPELINE ENGINE
   // =========================================================================
   useEffect(() => {
     const cleanups = [];
 
-    if (heroTextRef.current) {
-      const items = heroTextRef.current.querySelectorAll(".hero-stagger");
-      const textAnim = anime({
+    if (heroWrapRef.current) {
+      const items = heroWrapRef.current.querySelectorAll(".hero-in");
+      const anim = anime({
         targets: items,
         translateY: [22, 0],
         opacity: [0, 1],
-        delay: anime.stagger(80, { start: 60 }),
+        delay: anime.stagger(75, { start: 50 }),
         duration: 780,
         easing: "easeOutExpo",
       });
-      cleanups.push(() => textAnim.pause());
+      cleanups.push(() => anim.pause());
     }
 
-    const sphereEntry = anime({
-      targets: sphereRef.current,
-      reveal: [0.08, 1],
-      duration: 1300,
-      easing: "easeOutElastic(1, .72)",
+    const engineEntry = anime({
+      targets: heroEngineRef.current,
+      reveal: [0.12, 1],
+      duration: 1350,
+      easing: "easeOutElastic(1, .75)",
     });
-    cleanups.push(() => sphereEntry.pause());
+    cleanups.push(() => engineEntry.pause());
 
     const canvas = heroCanvasRef.current;
     if (canvas) {
       const ctx = canvas.getContext("2d");
-      let frameId;
+      let rafId;
       let t = 0;
 
-      const draw = () => {
-        t += 0.012;
-        const st = sphereRef.current;
-        if (!st.dragging) st.yaw += 0.0045;
+      const drawHeroEngine = () => {
+        t += 0.011;
+        const st = heroEngineRef.current;
+        if (!st.dragging) st.yaw += 0.004;
 
         const dpr = window.devicePixelRatio || 1;
-        const w = canvas.clientWidth || 600;
-        const h = canvas.clientHeight || 440;
+        const w = canvas.clientWidth || 760;
+        const h = canvas.clientHeight || 290;
         if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
           canvas.width = Math.round(w * dpr);
           canvas.height = Math.round(h * dpr);
@@ -246,128 +255,360 @@ export default function LandingView({ onEnterApp, stats }) {
 
         const cx = w / 2;
         const cy = h / 2;
-        const radius = Math.min(w, h) * 0.37 * st.reveal;
+        const scale = Math.min(w * 0.24, h * 0.52) * st.reveal;
+        const yaw = st.yaw;
+        const pitch = st.pitch + Math.sin(t * 0.6) * 0.04;
 
-        // Ambient glow terang halus tanpa kotak
-        const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.48);
-        glow.addColorStop(0, "rgba(159, 18, 57, 0.09)");
-        glow.addColorStop(0.55, "rgba(217, 119, 6, 0.04)");
+        // Ambient light mist
+        const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.56);
+        glow.addColorStop(0, "rgba(159, 18, 57, 0.07)");
+        glow.addColorStop(0.55, "rgba(29, 78, 216, 0.03)");
         glow.addColorStop(1, "rgba(250, 249, 246, 0)");
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, w, h);
 
-        const yaw = st.yaw + st.hoverYaw;
-        const pitch = st.pitch + st.hoverPitch + Math.sin(t * 0.7) * 0.05;
+        // 3D Coaxial Blueprint Turbine / IR Pipeline Rings (homage 00:00 & 00:16)
+        const rings = [
+          { x: -1.35, r: 0.52, color: "rgba(28, 25, 23, 0.24)", accent: "#D97706", segs: 32 },
+          { x: -0.92, r: 0.72, color: "rgba(28, 25, 23, 0.28)", accent: "#1D4ED8", segs: 36 },
+          { x: -0.42, r: 0.86, color: "rgba(159, 18, 57, 0.35)", accent: "#9F1239", segs: 42 },
+          { x: 0.0, r: 0.94, color: "rgba(159, 18, 57, 0.55)", accent: "#9F1239", segs: 48 },
+          { x: 0.42, r: 0.86, color: "rgba(21, 128, 61, 0.35)", accent: "#15803D", segs: 42 },
+          { x: 0.92, r: 0.72, color: "rgba(28, 25, 23, 0.28)", accent: "#15803D", segs: 36 },
+          { x: 1.35, r: 0.52, color: "rgba(28, 25, 23, 0.24)", accent: "#1D4ED8", segs: 32 },
+        ];
 
-        // Cincin Presisi Luar (72 tick)
-        ctx.save();
-        ctx.translate(cx, cy);
-        const outerR = Math.min(w, h) * 0.44 * st.reveal;
-        for (let i = 0; i < 72; i++) {
-          const ang = (i / 72) * Math.PI * 2 + t * 0.14;
-          const isMajor = i % 6 === 0;
-          const r1 = outerR - (isMajor ? 10 : 5);
-          const r2 = outerR;
+        // Struts penghubung longitudinal (rangka mesin blueprint)
+        for (let k = 0; k < 12; k++) {
+          const ang = (k / 12) * Math.PI * 2 + t * 0.4;
           ctx.beginPath();
-          ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
-          ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
-          ctx.strokeStyle = isMajor ? "rgba(159, 18, 57, 0.45)" : "rgba(28, 25, 23, 0.14)";
-          ctx.lineWidth = isMajor ? 1.5 : 0.9;
+          rings.forEach((rg, idx) => {
+            const py = Math.cos(ang) * rg.r;
+            const pz = Math.sin(ang) * rg.r;
+            const p = project3D(rg.x, py, pz, yaw, pitch, cx, cy, scale);
+            if (idx === 0) ctx.moveTo(p.sx, p.sy);
+            else ctx.lineTo(p.sx, p.sy);
+          });
+          ctx.strokeStyle = k % 3 === 0 ? "rgba(159, 18, 57, 0.22)" : "rgba(28, 25, 23, 0.10)";
+          ctx.lineWidth = k % 3 === 0 ? 1.1 : 0.75;
           ctx.stroke();
         }
-        ctx.restore();
 
-        // Bola Wireframe 3D (latitude & longitude)
-        ctx.lineWidth = 1;
-        for (const lat of [-0.8, -0.4, 0, 0.4, 0.8]) {
-          const rLat = Math.cos(lat);
-          const yLat = Math.sin(lat);
+        // Gambar setiap cincin koaksial + titik node aktif
+        rings.forEach((rg, rIdx) => {
           ctx.beginPath();
-          for (let s = 0; s <= 56; s++) {
-            const lon = (s / 56) * Math.PI * 2;
-            const p = project3D(rLat * Math.cos(lon), yLat, rLat * Math.sin(lon), yaw, pitch, cx, cy, radius);
+          for (let s = 0; s <= rg.segs; s++) {
+            const ang = (s / rg.segs) * Math.PI * 2 + t * (rIdx % 2 === 0 ? 0.4 : -0.35);
+            const p = project3D(rg.x, Math.cos(ang) * rg.r, Math.sin(ang) * rg.r, yaw, pitch, cx, cy, scale);
             if (s === 0) ctx.moveTo(p.sx, p.sy);
             else ctx.lineTo(p.sx, p.sy);
           }
-          ctx.strokeStyle = lat === 0 ? "rgba(159, 18, 57, 0.28)" : "rgba(28, 25, 23, 0.09)";
+          ctx.strokeStyle = rg.color;
+          ctx.lineWidth = rIdx === 3 ? 1.8 : 1.15;
           ctx.stroke();
-        }
 
-        for (let m = 0; m < 6; m++) {
-          const lon = (m / 6) * Math.PI;
-          ctx.beginPath();
-          for (let s = 0; s <= 56; s++) {
-            const th = (s / 56) * Math.PI * 2;
-            const p = project3D(Math.cos(th) * Math.cos(lon), Math.sin(th), Math.cos(th) * Math.sin(lon), yaw, pitch, cx, cy, radius);
-            if (s === 0) ctx.moveTo(p.sx, p.sy);
-            else ctx.lineTo(p.sx, p.sy);
+          for (let d = 0; d < 6; d++) {
+            const ang = (d / 6) * Math.PI * 2 + t * (rIdx % 2 === 0 ? 0.9 : -0.75);
+            const p = project3D(rg.x, Math.cos(ang) * rg.r, Math.sin(ang) * rg.r, yaw, pitch, cx, cy, scale);
+            ctx.beginPath();
+            ctx.arc(p.sx, p.sy, Math.max(1.5, 2.3 * p.persp), 0, Math.PI * 2);
+            ctx.fillStyle = rg.accent;
+            ctx.globalAlpha = Math.max(0.25, Math.min(0.95, 0.6 + p.depth * 0.25));
+            ctx.fill();
           }
-          ctx.strokeStyle = "rgba(28, 25, 23, 0.08)";
-          ctx.stroke();
-        }
+          ctx.globalAlpha = 1;
+        });
 
-        // Cincin Orbital Miring Emas/Amber
+        // Poros pusat (central IR axis)
+        const pL = project3D(-1.6, 0, 0, yaw, pitch, cx, cy, scale);
+        const pR = project3D(1.6, 0, 0, yaw, pitch, cx, cy, scale);
         ctx.beginPath();
-        for (let s = 0; s <= 72; s++) {
-          const ang = (s / 72) * Math.PI * 2;
-          const p = project3D(Math.cos(ang) * 1.24, Math.sin(ang) * 0.42, Math.sin(ang) * 1.16, yaw * 1.15, pitch, cx, cy, radius);
-          if (s === 0) ctx.moveTo(p.sx, p.sy);
-          else ctx.lineTo(p.sx, p.sy);
+        ctx.moveTo(pL.sx, pL.sy);
+        ctx.lineTo(pR.sx, pR.sy);
+        ctx.strokeStyle = "rgba(159, 18, 57, 0.35)";
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        rafId = requestAnimationFrame(drawHeroEngine);
+      };
+
+      rafId = requestAnimationFrame(drawHeroEngine);
+      cleanups.push(() => cancelAnimationFrame(rafId));
+    }
+
+    return () => cleanups.forEach((fn) => fn());
+  }, []);
+
+  // =========================================================================
+  // 2. SCROLL ENGINE: KONTROL PROGRES STAGE STICKY + NAVIGASI AKTIF
+  // =========================================================================
+  useEffect(() => {
+    const handleScroll = () => {
+      // A. Hitung progres sticky stage (0..1)
+      if (stageTrackRef.current) {
+        const rect = stageTrackRef.current.getBoundingClientRect();
+        const totalScrollable = Math.max(1, rect.height - window.innerHeight);
+        const raw = -rect.top / totalScrollable;
+        const clamped = Math.max(0, Math.min(1, raw));
+        stageProgressRef.current = clamped;
+        setStageProgress(clamped);
+
+        const nextIdx = Math.min(
+          STAGE_CHAPTERS.length - 1,
+          Math.floor(clamped * STAGE_CHAPTERS.length * 0.999)
+        );
+        if (nextIdx !== stageIdxRef.current) {
+          stageIdxRef.current = nextIdx;
+          setStageIdx(nextIdx);
         }
-        ctx.strokeStyle = "rgba(180, 83, 9, 0.36)";
-        ctx.lineWidth = 1.25;
+      }
+
+      // B. Update navigasi aktif
+      if (window.scrollY < 120) {
+        setActiveNav("sec-hero");
+        return;
+      }
+      const triggerY = window.innerHeight * 0.38;
+      let current = "sec-hero";
+      for (const item of NAV_ITEMS) {
+        const el = document.getElementById(item.id);
+        if (el && el.getBoundingClientRect().top <= triggerY) {
+          current = item.id;
+        }
+      }
+      setActiveNav(current);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  // =========================================================================
+  // 3. ANIME.JS TRANSITION SAAT BERPINDAH BAB DI STICKY STAGE
+  // =========================================================================
+  useEffect(() => {
+    if (stageTextRef.current) {
+      const items = stageTextRef.current.querySelectorAll(".st-in");
+      anime.remove(items);
+      anime({
+        targets: items,
+        translateY: [18, 0],
+        opacity: [0, 1],
+        delay: anime.stagger(55),
+        duration: 540,
+        easing: "easeOutExpo",
+      });
+    }
+
+    if (stageCodeRef.current) {
+      anime.remove(stageCodeRef.current);
+      anime({
+        targets: stageCodeRef.current,
+        translateY: [10, 0],
+        opacity: [0.35, 1],
+        duration: 460,
+        easing: "easeOutExpo",
+      });
+    }
+
+    if (stageDialRef.current) {
+      const ticks = stageDialRef.current.querySelectorAll(".k-tick");
+      anime.remove(ticks);
+      anime({
+        targets: ticks,
+        opacity: [
+          { value: 0.95, duration: 150, easing: "easeOutQuad" },
+          { value: 0.32, duration: 420, easing: "easeOutSine" },
+        ],
+        delay: anime.stagger(8),
+      });
+    }
+  }, [stageIdx]);
+
+  // =========================================================================
+  // 4. PERSISTENT CENTERED APERTURE CANVAS (4 VISUALISASI MORPHING 60FPS)
+  // =========================================================================
+  useEffect(() => {
+    const canvas = stageCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let rafId;
+    let t = 0;
+
+    const renderAperture = () => {
+      t += 0.018;
+      const prog = stageProgressRef.current;
+      const idx = stageIdxRef.current;
+
+      const dpr = window.devicePixelRatio || 1;
+      const size = canvas.clientWidth || 320;
+      if (canvas.width !== Math.round(size * dpr) || canvas.height !== Math.round(size * dpr)) {
+        canvas.width = Math.round(size * dpr);
+        canvas.height = Math.round(size * dpr);
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const R = size * 0.44;
+
+      // Clip lingkaran dalam aperture dial
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Latar halus aperture
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.fillRect(0, 0, size, size);
+
+      if (idx === 0) {
+        // ---- CHAPTER 0: CLOCKWORK CHRONOGRAPH (Homage 00:02) ----
+        const subDials = [
+          { x: cx - R * 0.42, y: cy + R * 0.06, color: "#9F1239", spd: 1.1 },
+          { x: cx + R * 0.42, y: cy + R * 0.06, color: "#1D4ED8", spd: -0.9 },
+          { x: cx, y: cy + R * 0.46, color: "#15803D", spd: 1.4 },
+        ];
+        for (const sd of subDials) {
+          const sr = R * 0.24;
+          ctx.beginPath();
+          ctx.arc(sd.x, sd.y, sr, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(28, 25, 23, 0.14)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(sd.x + Math.cos(a) * (sr - 4), sd.y + Math.sin(a) * (sr - 4));
+            ctx.lineTo(sd.x + Math.cos(a) * sr, sd.y + Math.sin(a) * sr);
+            ctx.strokeStyle = "rgba(180, 83, 9, 0.35)";
+            ctx.stroke();
+          }
+
+          const handA = t * sd.spd + prog * Math.PI * 4;
+          ctx.beginPath();
+          ctx.moveTo(sd.x, sd.y);
+          ctx.lineTo(sd.x + Math.cos(handA) * (sr * 0.72), sd.y + Math.sin(handA) * (sr * 0.72));
+          ctx.strokeStyle = sd.color;
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(sd.x, sd.y, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = sd.color;
+          ctx.fill();
+        }
+
+        // Jarum Utama Kronograf
+        const mainA1 = -Math.PI / 2 + prog * Math.PI * 6 + t * 0.5;
+        const mainA2 = -Math.PI / 2 + prog * Math.PI * 2.4 - t * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(mainA2) * (R * 0.56), cy + Math.sin(mainA2) * (R * 0.56));
+        ctx.strokeStyle = "#1C1917";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
         ctx.stroke();
 
-        // 135 Partikel 3D Klaster K-Means
-        const pts = ORBITAL_DATA.nodes.map((n) => {
-          const w1 = Math.sin(t * 1.6 + n.phase) * 0.04;
-          const w2 = Math.cos(t * 1.3 + n.phase) * 0.04;
-          return {
-            ...n,
-            ...project3D(n.bx + w1, n.by + w2, n.bz, yaw, pitch, cx, cy, radius),
-          };
-        });
-        pts.sort((a, b) => a.depth - b.depth);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(mainA1) * (R * 0.82), cy + Math.sin(mainA1) * (R * 0.82));
+        ctx.strokeStyle = "#B45309";
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
-        for (const pt of pts) {
-          const alpha = Math.max(0.28, Math.min(0.95, 0.58 + pt.depth * 0.32)) * st.reveal;
-          const rad = Math.max(1.4, pt.size * pt.persp);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#B45309";
+        ctx.fill();
+      } else if (idx === 1) {
+        // ---- CHAPTER 1: STAGGERING RADIAL DOT-MATRIX (Homage 00:03) ----
+        const grid = 13;
+        const half = (grid - 1) / 2;
+        const step = (R * 1.48) / grid;
+
+        for (let r = 0; r < grid; r++) {
+          for (let c = 0; c < grid; c++) {
+            const dx = c - half;
+            const dy = r - half;
+            const dist = Math.hypot(dx, dy);
+            if (dist > half + 0.35) continue;
+
+            const wave = Math.sin(dist * 0.85 - t * 2.6 + prog * 12);
+            const dotR = Math.max(1.4, 3.2 + wave * 1.6);
+            const px = cx + dx * step;
+            const py = cy + dy * step;
+
+            ctx.beginPath();
+            ctx.arc(px, py, dotR, 0, Math.PI * 2);
+            if (dist < 2.6) ctx.fillStyle = "#15803D";
+            else if (dist < 4.5) ctx.fillStyle = "#1D4ED8";
+            else ctx.fillStyle = "#D97706";
+            ctx.globalAlpha = 0.35 + (wave + 1) * 0.3;
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+      } else if (idx === 2) {
+        // ---- CHAPTER 2: 3D WIREFRAME SPHERE + K-MEANS CLUSTERS (Homage 00:05 & 00:10) ----
+        const yaw = t * 0.55 + prog * Math.PI * 3;
+        const pitch = 0.28 + Math.sin(t * 0.7) * 0.14;
+        const rad = R * 0.78;
+
+        ctx.lineWidth = 0.9;
+        for (const lat of [-0.7, -0.35, 0, 0.35, 0.7]) {
+          const rL = Math.cos(lat);
+          const yL = Math.sin(lat);
           ctx.beginPath();
-          ctx.arc(pt.sx, pt.sy, rad, 0, Math.PI * 2);
+          for (let s = 0; s <= 48; s++) {
+            const lon = (s / 48) * Math.PI * 2;
+            const p = project3D(rL * Math.cos(lon), yL, rL * Math.sin(lon), yaw, pitch, cx, cy, rad);
+            if (s === 0) ctx.moveTo(p.sx, p.sy);
+            else ctx.lineTo(p.sx, p.sy);
+          }
+          ctx.strokeStyle = lat === 0 ? "rgba(159, 18, 57, 0.35)" : "rgba(28, 25, 23, 0.11)";
+          ctx.stroke();
+        }
+
+        const pts = CLUSTER_3D.nodes.map((n) => ({
+          ...n,
+          ...project3D(n.bx, n.by, n.bz, yaw, pitch, cx, cy, rad),
+        }));
+        pts.sort((a, b) => a.depth - b.depth);
+        for (const pt of pts) {
+          ctx.beginPath();
+          ctx.arc(pt.sx, pt.sy, Math.max(1.3, pt.size * pt.persp), 0, Math.PI * 2);
           ctx.fillStyle = pt.color;
-          ctx.globalAlpha = alpha;
+          ctx.globalAlpha = Math.max(0.28, Math.min(0.95, 0.58 + pt.depth * 0.3));
           ctx.fill();
         }
         ctx.globalAlpha = 1;
 
-        // 3 Centroid Beacon + Garis Segitiga Koneksi
-        const cPts = ORBITAL_DATA.centers.map((c) => ({
+        const cPts = CLUSTER_3D.centers.map((c) => ({
           ...c,
-          ...project3D(c.cx, c.cy, c.cz, yaw, pitch, cx, cy, radius),
+          ...project3D(c.cx, c.cy, c.cz, yaw, pitch, cx, cy, rad),
         }));
-
         ctx.beginPath();
         ctx.moveTo(cPts[0].sx, cPts[0].sy);
         ctx.lineTo(cPts[1].sx, cPts[1].sy);
         ctx.lineTo(cPts[2].sx, cPts[2].sy);
         ctx.closePath();
-        ctx.strokeStyle = "rgba(159, 18, 57, 0.34)";
+        ctx.strokeStyle = "rgba(159, 18, 57, 0.4)";
         ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 1.1;
         ctx.stroke();
         ctx.setLineDash([]);
 
         for (const c of cPts) {
-          const pulseR = 9 + Math.sin(t * 3 + c.cid) * 3;
-          ctx.beginPath();
-          ctx.arc(c.sx, c.sy, pulseR, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(159, 18, 57, 0.14)";
-          ctx.fill();
-
-          const s = 5;
+          const s = 4.8;
           ctx.strokeStyle = "#9F1239";
           ctx.lineWidth = 2.2;
-          ctx.lineCap = "round";
           ctx.beginPath();
           ctx.moveTo(c.sx - s, c.sy - s);
           ctx.lineTo(c.sx + s, c.sy + s);
@@ -375,297 +616,131 @@ export default function LandingView({ onEnterApp, stats }) {
           ctx.lineTo(c.sx - s, c.sy + s);
           ctx.stroke();
         }
+      } else {
+        // ---- CHAPTER 3: COORDINATE GRID + TOP-10 METRIC PILLARS (Homage 00:12–00:13) ----
+        const box = R * 1.18;
+        const x0 = cx - box / 2;
+        const y0 = cy - box / 2;
 
-        frameId = requestAnimationFrame(draw);
-      };
+        ctx.strokeStyle = "rgba(21, 128, 61, 0.22)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0, y0, box, box);
 
-      frameId = requestAnimationFrame(draw);
-      cleanups.push(() => cancelAnimationFrame(frameId));
-    }
+        for (let g = 1; g < 4; g++) {
+          const gx = x0 + (box / 4) * g;
+          const gy = y0 + (box / 4) * g;
+          ctx.beginPath();
+          ctx.moveTo(gx, y0);
+          ctx.lineTo(gx, y0 + box);
+          ctx.moveTo(x0, gy);
+          ctx.lineTo(x0 + box, gy);
+          ctx.strokeStyle = "rgba(28, 25, 23, 0.07)";
+          ctx.stroke();
+        }
 
-    return () => cleanups.forEach((fn) => fn());
+        const groups = [
+          { label: "P@10", vals: [0.8, 0.92, 1.0] },
+          { label: "MAP", vals: [0.73, 0.87, 1.0] },
+          { label: "NDCG", vals: [0.59, 0.8, 0.89] },
+        ];
+        const colors = ["#D95F02", "#7570B3", "#15803D"];
+        const groupW = box / 3;
+        groups.forEach((gr, gIdx) => {
+          const baseX = x0 + gIdx * groupW + 10;
+          const barW = (groupW - 26) / 3;
+          gr.vals.forEach((v, bIdx) => {
+            const pulse = 0.96 + Math.sin(t * 2 + gIdx + bIdx) * 0.04;
+            const bh = v * (box * 0.72) * pulse;
+            const bx = baseX + bIdx * (barW + 3);
+            const by = y0 + box - 18 - bh;
+            ctx.fillStyle = colors[bIdx];
+            ctx.beginPath();
+            ctx.roundRect(bx, by, barW, bh, [4, 4, 0, 0]);
+            ctx.fill();
+          });
+
+          ctx.fillStyle = "#57534E";
+          ctx.font = "600 10px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(gr.label, x0 + gIdx * groupW + groupW / 2, y0 + box - 5);
+        });
+      }
+
+      ctx.restore();
+      rafId = requestAnimationFrame(renderAperture);
+    };
+
+    rafId = requestAnimationFrame(renderAperture);
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   // =========================================================================
-  // 2. SCROLL TRACKING AKURAT (01 SELALU AKTIF DI ATAS) + ANIME.JS REVEAL
+  // 5. SCROLL REVEAL UNTUK SECTION MODULAR & CLOSING CARD
   // =========================================================================
   useEffect(() => {
-    const sections = CHAPTERS.map((c) => document.getElementById(c.id)).filter(Boolean);
-    const revealed = new Set();
-
-    const updateActiveOnScroll = () => {
-      if (window.scrollY < 100) {
-        setActiveChapter("ch-hero");
-        return;
-      }
-      const triggerY = window.innerHeight * 0.42;
-      let current = "ch-hero";
-      for (const sec of sections) {
-        const rect = sec.getBoundingClientRect();
-        if (rect.top <= triggerY) {
-          current = sec.id;
-        }
-      }
-      setActiveChapter(current);
-    };
-
-    window.addEventListener("scroll", updateActiveOnScroll, { passive: true });
-    updateActiveOnScroll();
+    const targets = [modulesRef.current, startRef.current].filter(Boolean);
+    const done = new Set();
 
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const id = entry.target.id;
-          if (!revealed.has(id)) {
-            revealed.add(id);
-            const els = entry.target.querySelectorAll(".ch-reveal");
-            if (els.length) {
-              anime({
-                targets: els,
-                translateY: [24, 0],
-                opacity: [0, 1],
-                delay: anime.stagger(80),
-                duration: 740,
-                easing: "easeOutExpo",
-              });
-            }
-            if (id === "ch-chart") {
-              setTimeout(() => setChartVisible(true), 160);
-            }
+          if (!entry.isIntersecting || done.has(entry.target)) continue;
+          done.add(entry.target);
+          const els = entry.target.querySelectorAll(".sec-reveal");
+          if (els.length) {
+            anime({
+              targets: els,
+              translateY: [24, 0],
+              opacity: [0, 1],
+              delay: anime.stagger(75),
+              duration: 720,
+              easing: "easeOutExpo",
+            });
           }
         }
       },
-      { threshold: 0.18 }
+      { threshold: 0.16 }
     );
 
-    sections.forEach((sec) => io.observe(sec));
-    return () => {
-      window.removeEventListener("scroll", updateActiveOnScroll);
-      io.disconnect();
-    };
+    targets.forEach((el) => io.observe(el));
+    return () => io.disconnect();
   }, []);
 
-  // =========================================================================
-  // 3. CHAPTER 2: ANIME.JS KINETIC DIAL TICK RIPPLE + TWEEN ANGKA PARAMETER b
-  // =========================================================================
-  useEffect(() => {
-    if (dialSvgRef.current) {
-      const ticks = dialSvgRef.current.querySelectorAll(".dial-tick");
-      anime.remove(ticks);
-      anime({
-        targets: ticks,
-        opacity: [
-          { value: 0.95, duration: 180, easing: "easeOutQuad" },
-          { value: 0.42, duration: 480, easing: "easeOutSine" },
-        ],
-        scale: [
-          { value: 1.04, duration: 180 },
-          { value: 1, duration: 480 },
-        ],
-        delay: anime.stagger(10),
-      });
-    }
-
-    const animObj = { ...prevDialRef.current };
-    const numAnim = anime({
-      targets: animObj,
-      dev: activeB.deviation,
-      ndcg: activeB.ndcg,
-      pendek: activeB.pendek,
-      sedang: activeB.sedang,
-      panjang: activeB.panjang,
-      loyal: activeB.loyal,
-      duration: 620,
-      easing: "easeOutExpo",
-      update: () => {
-        setDialNums({
-          dev: Number(animObj.dev.toFixed(2)),
-          ndcg: Number(animObj.ndcg.toFixed(4)),
-          pendek: Math.round(animObj.pendek),
-          sedang: Math.round(animObj.sedang),
-          panjang: Math.round(animObj.panjang),
-          loyal: Math.round(animObj.loyal),
-        });
-      },
-      complete: () => {
-        prevDialRef.current = {
-          dev: activeB.deviation,
-          ndcg: activeB.ndcg,
-          pendek: activeB.pendek,
-          sedang: activeB.sedang,
-          panjang: activeB.panjang,
-          loyal: activeB.loyal,
-        };
-      },
-    });
-
-    return () => numAnim.pause();
-  }, [activeB]);
-
-  // =========================================================================
-  // 4. CHAPTER 3: BORDERLESS LIGHT ECHARTS (STAGE & REVEAL DARI KOSONG)
-  // =========================================================================
-  useEffect(() => {
-    const el = echartElRef.current;
-    if (!el) return;
-
-    const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
-    echartInstRef.current = chart;
-
-    const realSeries = [
-      {
-        name: "TF-IDF + Cosine",
-        type: "bar",
-        barGap: "18%",
-        barMaxWidth: 36,
-        data: [0.8, 0.73, 0.5921],
-        itemStyle: { color: "#D95F02", borderRadius: [6, 6, 0, 0] },
-        label: {
-          show: true,
-          position: "top",
-          color: "#57534E",
-          fontSize: 11,
-          fontFamily: "var(--font-mono), monospace",
-          formatter: ({ value }) => Number(value).toFixed(2),
-        },
-      },
-      {
-        name: "BM25 (b=0.75)",
-        type: "bar",
-        barMaxWidth: 36,
-        data: [0.92, 0.8727, 0.8036],
-        itemStyle: { color: "#7570B3", borderRadius: [6, 6, 0, 0] },
-        label: {
-          show: true,
-          position: "top",
-          color: "#57534E",
-          fontSize: 11,
-          fontFamily: "var(--font-mono), monospace",
-          formatter: ({ value }) => Number(value).toFixed(2),
-        },
-      },
-      {
-        name: "BM25 (b=0.50)*",
-        type: "bar",
-        barMaxWidth: 36,
-        data: [1.0, 1.0, 0.8878],
-        itemStyle: { color: "#15803D", borderRadius: [6, 6, 0, 0] },
-        label: {
-          show: true,
-          position: "top",
-          color: "#15803D",
-          fontWeight: 700,
-          fontSize: 11,
-          fontFamily: "var(--font-mono), monospace",
-          formatter: ({ value }) => Number(value).toFixed(2),
-        },
-      },
-    ];
-
-    const option = {
-      backgroundColor: "transparent",
-      animation: true,
-      animationDurationUpdate: 1200,
-      animationEasingUpdate: "cubicOut",
-      textStyle: { fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif" },
-      legend: {
-        top: 0,
-        left: 0,
-        itemWidth: 12,
-        itemHeight: 9,
-        itemGap: 18,
-        textStyle: { color: "#44403C", fontSize: 12, fontWeight: 600 },
-      },
-      tooltip: {
-        trigger: "axis",
-        axisPointer: { type: "shadow", shadowStyle: { color: "rgba(28,25,23,0.04)" } },
-        backgroundColor: "#FFFFFF",
-        borderColor: "#E7E5E4",
-        textStyle: { color: "#1C1917", fontSize: 12 },
-      },
-      grid: { top: 48, right: 16, bottom: 36, left: 44 },
-      xAxis: {
-        type: "category",
-        data: ["Precision@10", "MAP@10", "NDCG@10"],
-        axisLine: { lineStyle: { color: "#D6D3D1" } },
-        axisTick: { show: false },
-        axisLabel: { color: "#1C1917", fontSize: 12, fontWeight: 600, margin: 12 },
-      },
-      yAxis: {
-        type: "value",
-        min: 0,
-        max: 1.12,
-        axisLabel: {
-          color: "#78716C",
-          fontSize: 11,
-          fontFamily: "var(--font-mono), monospace",
-          formatter: (v) => (v <= 1.01 ? v.toFixed(1) : ""),
-        },
-        splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
-      },
-      series: chartVisible
-        ? realSeries.map((ser, sIdx) => ({
-            ...ser,
-            animationDelayUpdate: (idx) => idx * 140 + sIdx * 130,
-          }))
-        : realSeries.map((ser) => ({
-            ...ser,
-            label: { ...ser.label, show: false },
-            data: [0, 0, 0],
-          })),
-    };
-
-    chart.setOption(option, true);
-    const ro = new ResizeObserver(() => chart.resize());
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [chartVisible]);
-
-  useEffect(() => {
-    return () => {
-      echartInstRef.current?.dispose();
-    };
-  }, []);
-
-  // Pointer drag/hover untuk 3D Canvas Hero
-  const onPointerDown = (e) => {
-    sphereRef.current.dragging = true;
-    sphereRef.current.lastX = e.clientX;
-    sphereRef.current.lastY = e.clientY;
+  // Lompat ke bab tertentu saat mengklik tombol scrubber
+  const scrollToStageChapter = (index) => {
+    if (!stageTrackRef.current) return;
+    const rect = stageTrackRef.current.getBoundingClientRect();
+    const top = window.scrollY + rect.top;
+    const scrollable = Math.max(1, rect.height - window.innerHeight);
+    const targetY = top + ((index + 0.15) / STAGE_CHAPTERS.length) * scrollable;
+    window.scrollTo({ top: targetY, behavior: "smooth" });
   };
 
-  const onPointerMove = (e) => {
-    const st = sphereRef.current;
-    if (st.dragging) {
-      const dx = e.clientX - st.lastX;
-      const dy = e.clientY - st.lastY;
-      st.lastX = e.clientX;
-      st.lastY = e.clientY;
-      st.yaw += dx * 0.009;
-      st.pitch = Math.max(-1.2, Math.min(1.2, st.pitch + dy * 0.009));
-      return;
-    }
-    const rect = e.currentTarget.getBoundingClientRect();
-    st.hoverYaw = ((e.clientX - rect.left) / rect.width - 0.5) * 0.4;
-    st.hoverPitch = ((e.clientY - rect.top) / rect.height - 0.5) * 0.32;
+  // Drag 3D Hero Pipeline
+  const onHeroDown = (e) => {
+    heroEngineRef.current.dragging = true;
+    heroEngineRef.current.lastX = e.clientX;
+    heroEngineRef.current.lastY = e.clientY;
+  };
+  const onHeroMove = (e) => {
+    const st = heroEngineRef.current;
+    if (!st.dragging) return;
+    const dx = e.clientX - st.lastX;
+    const dy = e.clientY - st.lastY;
+    st.lastX = e.clientX;
+    st.lastY = e.clientY;
+    st.yaw += dx * 0.008;
+    st.pitch = Math.max(-0.9, Math.min(0.9, st.pitch + dy * 0.008));
+  };
+  const onHeroUp = () => {
+    heroEngineRef.current.dragging = false;
   };
 
-  const onPointerUp = () => {
-    sphereRef.current.dragging = false;
-  };
-
-  // Hitungan keliling lingkaran untuk 3 cincin dial SVG (Chapter 2)
-  const rPendek = 132;
-  const rSedang = 112;
-  const rPanjang = 92;
-  const cPendek = 2 * Math.PI * rPendek;
-  const cSedang = 2 * Math.PI * rSedang;
-  const cPanjang = 2 * Math.PI * rPanjang;
-  const needleAngle = -135 + (bIdx / (B_STEPS.length - 1)) * 270;
+  const ringRotateDeg = stageProgress * 220;
+  const activeScrubTick = Math.round(stageProgress * (SCRUB_TICKS.length - 1));
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] selection:bg-[#9F1239] selection:text-white overflow-x-hidden">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] selection:bg-[#9F1239] selection:text-white">
       {/* Light Topbar Konsisten dengan Workspace Utama */}
       <header className="fixed top-0 inset-x-0 z-40 bg-[#FAF9F6]/85 backdrop-blur-md border-b border-stone-200/80">
         <div className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 h-[60px] flex items-center justify-between gap-4">
@@ -681,21 +756,18 @@ export default function LandingView({ onEnterApp, stats }) {
             </div>
           </div>
 
-          <nav
-            aria-label="Navigasi bab"
-            className="hidden md:flex items-center gap-6 text-xs font-mono"
-          >
-            {CHAPTERS.map((ch) => (
+          <nav aria-label="Navigasi beranda" className="hidden md:flex items-center gap-6 text-xs font-mono">
+            {NAV_ITEMS.map((item) => (
               <a
-                key={ch.id}
-                href={`#${ch.id}`}
+                key={item.id}
+                href={`#${item.id}`}
                 className={`transition ${
-                  activeChapter === ch.id
+                  activeNav === item.id
                     ? "text-[#9F1239] font-bold"
                     : "text-stone-500 hover:text-[#1C1917]"
                 }`}
               >
-                {ch.label}
+                {item.label}
               </a>
             ))}
           </nav>
@@ -711,392 +783,328 @@ export default function LandingView({ onEnterApp, stats }) {
         </div>
       </header>
 
-      {/* Right Scroll-Progress Rail */}
-      <aside
-        aria-label="Indikator progres gulir"
-        className="fixed right-5 top-1/2 -translate-y-1/2 z-30 hidden xl:flex flex-col items-center gap-3"
-      >
-        {CHAPTERS.map((ch) => {
-          const active = activeChapter === ch.id;
-          return (
-            <a
-              key={ch.id}
-              href={`#${ch.id}`}
-              title={ch.label}
-              className={`block rounded-full transition-all duration-300 ${
-                active ? "w-2 h-7 bg-[#9F1239]" : "w-1.5 h-1.5 bg-stone-300 hover:bg-stone-500"
-              }`}
-            />
-          );
-        })}
-      </aside>
-
       <main className="pt-[60px]">
         {/* =================================================================== */}
-        {/* CHAPTER 1: HERO — PAS DI ATAS LIPATAN (ABOVE THE FOLD)              */}
+        {/* SECTION 1: HERO CENTERED + 3D TECHNICAL WIREFRAME ENGINE            */}
         {/* =================================================================== */}
         <section
-          id="ch-hero"
-          className="min-h-[calc(100vh-60px)] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-6 lg:py-8 flex items-center"
+          id="sec-hero"
+          ref={heroWrapRef}
+          className="min-h-[calc(100vh-60px)] w-full max-w-[1280px] mx-auto px-5 sm:px-8 py-7 flex flex-col justify-center items-center text-center"
         >
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-            {/* Kolom Kiri: Tipografi Lega & Rapi */}
-            <div ref={heroTextRef} className="lg:col-span-5 space-y-5">
-              <p className="hero-stagger opacity-0 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9F1239]">
-                Sistem Temu Kembali Informasi • UNESA
-              </p>
+          <p className="hero-in opacity-0 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9F1239]">
+            Sistem Temu Kembali Informasi • Kelompok 8 UNESA
+          </p>
 
-              <h1 className="hero-stagger opacity-0 text-4xl sm:text-[46px] font-extrabold tracking-tight leading-[1.2] text-[#1C1917]">
-                Temu Kembali
-                <span className="block text-[#9F1239]">TF-IDF vs BM25</span>
-                Berbasis K-Means
-              </h1>
+          <h1 className="hero-in opacity-0 mt-3 text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.15] text-[#1C1917] max-w-3xl">
+            Komparasi Pemeringkatan{" "}
+            <span className="text-[#9F1239]">TF-IDF vs Okapi BM25</span>
+          </h1>
 
-              <p className="hero-stagger opacity-0 text-sm sm:text-[15px] text-[#57534E] leading-[1.7] max-w-md">
-                Evaluasi pemeringkatan <b className="text-[#1C1917]">{totalCustomers} profil pelanggan</b> secara
-                real-time untuk menekan bias panjang dokumen dan mengangkat segmen pelanggan bernilai tinggi.
-              </p>
+          <p className="hero-in opacity-0 mt-3 text-sm sm:text-base text-[#57534E] leading-[1.65] max-w-2xl">
+            Uji akurasi temu kembali pada <b className="text-[#1C1917]">{totalCustomers} profil pelanggan</b> berbasis
+            klasterisasi K-Means, atur normalisasi panjang <i>b</i> secara real-time, dan audit setiap bobot token.
+          </p>
 
-              <div className="hero-stagger opacity-0 w-24 h-px bg-stone-300" />
+          <div className="hero-in opacity-0 mt-5 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onEnterApp("search")}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-sm font-bold transition shadow-sm"
+            >
+              Mulai Eksplorasi Ranking
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <a
+              href="#sec-stage"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-stone-200 hover:border-stone-300 text-stone-700 hover:text-[#1C1917] text-sm font-semibold transition shadow-sm"
+            >
+              Gulir Animasi Interaktif
+              <ArrowDown className="w-4 h-4" />
+            </a>
+          </div>
 
-              <ul className="hero-stagger opacity-0 space-y-2 font-mono text-xs text-[#57534E]">
-                <li className="flex items-center gap-2.5">
-                  <span className="text-[#9F1239] font-bold">→</span> 10.000 TRANSAKSI → {totalCustomers} PROFIL RFM
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <span className="text-[#9F1239] font-bold">→</span> 3 KLASTER K-MEANS (SILHOUETTE 0,3554)
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <span className="text-[#9F1239] font-bold">→</span> LIVE SUPABASE POSTGRESQL &amp; RUMUS KATEX
-                </li>
-              </ul>
-
-              <div className="hero-stagger opacity-0 flex flex-wrap items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onEnterApp("search")}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-sm font-bold transition shadow-sm"
-                >
-                  Mulai Eksplorasi Ranking
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <a
-                  href="#ch-dial"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-stone-200 hover:border-stone-300 text-stone-700 hover:text-[#1C1917] text-sm font-semibold transition shadow-sm"
-                >
-                  Gulir Eksplorasi
-                  <ArrowDown className="w-4 h-4" />
-                </a>
-              </div>
-            </div>
-
-            {/* Kolom Kanan: Kanvas 3D Tanpa Kotak (Borderless Light Stage) */}
-            <div className="lg:col-span-7 relative">
-              <canvas
-                ref={heroCanvasRef}
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerLeave={() => {
-                  onPointerUp();
-                  sphereRef.current.hoverYaw = 0;
-                  sphereRef.current.hoverPitch = 0;
-                }}
-                className="w-full h-[340px] sm:h-[400px] lg:h-[440px] block cursor-grab active:cursor-grabbing touch-none"
-              />
-              <div className="pointer-events-none flex flex-wrap items-center justify-center gap-5 text-[11px] font-mono text-[#57534E] -mt-2">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#15803D]" /> Klaster 1 Loyal (853)
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#1D4ED8]" /> Klaster 2 Reguler (1.636)
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#D97706]" /> Klaster 3 Berisiko (802)
-                </span>
-                <span className="text-stone-400">• Seret 360°</span>
-              </div>
+          {/* 3D Technical Wireframe Pipeline (Borderless Light Blueprint) */}
+          <div className="hero-in opacity-0 w-full max-w-[820px] mt-4 relative">
+            <canvas
+              ref={heroCanvasRef}
+              onPointerDown={onHeroDown}
+              onPointerMove={onHeroMove}
+              onPointerUp={onHeroUp}
+              onPointerLeave={onHeroUp}
+              className="w-full h-[230px] sm:h-[275px] block cursor-grab active:cursor-grabbing touch-none"
+            />
+            <div className="pointer-events-none flex flex-wrap items-center justify-center gap-5 text-[11px] font-mono text-[#57534E] -mt-1">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#D97706]" /> 10.000 Transaksi
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#9F1239]" /> Normalisasi BM25 (b=0,50)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#15803D]" /> 3 Klaster K-Means
+              </span>
+              <span className="text-stone-400">• Seret 360°</span>
             </div>
           </div>
         </section>
 
         {/* =================================================================== */}
-        {/* CHAPTER 2: KINETIC CLOCKWORK DIAL — SENSITIVITAS PARAMETER b        */}
+        {/* SECTION 2: STICKY SCROLL-DRIVEN KINETIC DIAL STAGE (ANIMEJS HOMAGE) */}
         {/* =================================================================== */}
         <section
-          id="ch-dial"
-          ref={dialSecRef}
-          className="min-h-[88vh] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-14 flex items-center border-t border-stone-200/80"
+          id="sec-stage"
+          ref={stageTrackRef}
+          className="relative h-[380vh] border-t border-stone-200/80"
         >
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* Kiri: Penjelasan Ringkas */}
-            <div className="lg:col-span-4 space-y-5">
-              <h2 className="ch-reveal opacity-0 text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] text-[#B45309]">
-                Presisi Normalisasi
-                <span className="block text-[#1C1917]">Parameter b</span>
-              </h2>
-
-              <p className="ch-reveal opacity-0 text-sm sm:text-[15px] text-[#57534E] leading-[1.7]">
-                Atur penalti panjang dokumen <i>b</i> dari <span className="font-mono text-[#1C1917] font-semibold">0.00</span> hingga{" "}
-                <span className="font-mono text-[#1C1917] font-semibold">1.00</span> untuk melihat bagaimana BM25 menyeimbangkan
-                profil pendek, sedang, dan panjang.
-              </p>
-
-              <div className="ch-reveal opacity-0 w-24 h-px bg-stone-300" />
-
-              <ul className="ch-reveal opacity-0 space-y-2.5 font-mono text-xs text-[#57534E]">
-                <li className="flex items-center gap-2">
-                  <span className="text-[#B45309] font-bold">→</span> DEVIASI TURUN 89,46% → 12,54%
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-[#B45309] font-bold">→</span> KLASTER LOYAL NAIK 14% → 41%
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-[#B45309] font-bold">→</span> TITIK OPTIMAL b = 0,50 (k₁ = 1,5)
-                </li>
-              </ul>
-            </div>
-
-            {/* Tengah: Kinetic SVG Chronograph Dial (Borderless Light) */}
-            <div className="lg:col-span-5 flex flex-col items-center justify-center ch-reveal opacity-0">
-              <div className="relative w-[300px] h-[300px] sm:w-[350px] sm:h-[350px]">
-                <svg
-                  ref={dialSvgRef}
-                  viewBox="0 0 360 360"
-                  className="w-full h-full overflow-visible"
+          <div className="sticky top-[60px] h-[calc(100vh-60px)] w-full max-w-[1320px] mx-auto px-5 sm:px-8 flex items-center">
+            <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+              {/* Kolom Kiri: Judul & Penjelasan Bab Aktif */}
+              <div ref={stageTextRef} className="lg:col-span-4 space-y-4">
+                <span
+                  className="st-in inline-block font-mono text-[11px] font-bold uppercase tracking-widest"
+                  style={{ color: activeChapter.accent }}
                 >
-                  {/* 60 Radial Ticks yang beriak via Anime.js */}
-                  {DIAL_TICKS.map((i) => {
-                    const ang = (i / 60) * Math.PI * 2 - Math.PI / 2;
-                    const isMajor = i % 5 === 0;
-                    const r1 = isMajor ? 154 : 160;
-                    const r2 = 168;
-                    return (
-                      <line
-                        key={i}
-                        x1={180 + Math.cos(ang) * r1}
-                        y1={180 + Math.sin(ang) * r1}
-                        x2={180 + Math.cos(ang) * r2}
-                        y2={180 + Math.sin(ang) * r2}
-                        stroke={isMajor ? "#9F1239" : "#78716C"}
-                        strokeOpacity={isMajor ? 0.72 : 0.25}
-                        strokeWidth={isMajor ? 1.8 : 1}
-                        className="dial-tick origin-center"
-                      />
-                    );
-                  })}
+                  BAB {activeChapter.num} / 04
+                </span>
 
-                  {/* Track Cincin Kosong */}
-                  <circle cx="180" cy="180" r={rPendek} fill="none" stroke="rgba(28,25,23,0.08)" strokeWidth="8" />
-                  <circle cx="180" cy="180" r={rSedang} fill="none" stroke="rgba(28,25,23,0.08)" strokeWidth="8" />
-                  <circle cx="180" cy="180" r={rPanjang} fill="none" stroke="rgba(28,25,23,0.08)" strokeWidth="8" />
+                <h2 className="st-in text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.18]">
+                  <span style={{ color: activeChapter.accent }}>{activeChapter.titleTop}</span>
+                  <span className="block text-[#1C1917]">{activeChapter.titleBottom}</span>
+                </h2>
 
-                  {/* 3 Cincin Proporsi Dokumen (Pendek / Sedang / Panjang) */}
-                  <circle
-                    cx="180"
-                    cy="180"
-                    r={rPendek}
-                    fill="none"
-                    stroke="#9F1239"
-                    strokeWidth="8"
-                    strokeLinecap="round"
-                    strokeDasharray={cPendek}
-                    strokeDashoffset={cPendek * (1 - dialNums.pendek / 100)}
-                    transform="rotate(-90 180 180)"
-                    className="transition-all duration-500 ease-out"
-                  />
-                  <circle
-                    cx="180"
-                    cy="180"
-                    r={rSedang}
-                    fill="none"
-                    stroke="#1D4ED8"
-                    strokeWidth="8"
-                    strokeLinecap="round"
-                    strokeDasharray={cSedang}
-                    strokeDashoffset={cSedang * (1 - dialNums.sedang / 100)}
-                    transform="rotate(-90 180 180)"
-                    className="transition-all duration-500 ease-out"
-                  />
-                  <circle
-                    cx="180"
-                    cy="180"
-                    r={rPanjang}
-                    fill="none"
-                    stroke="#15803D"
-                    strokeWidth="8"
-                    strokeLinecap="round"
-                    strokeDasharray={cPanjang}
-                    strokeDashoffset={cPanjang * (1 - dialNums.panjang / 100)}
-                    transform="rotate(-90 180 180)"
-                    className="transition-all duration-500 ease-out"
-                  />
+                <p className="st-in text-sm sm:text-[15px] text-[#57534E] leading-[1.68]">
+                  {activeChapter.desc}
+                </p>
 
-                  {/* Jarum Penunjuk Parameter b */}
-                  <g
-                    transform={`rotate(${needleAngle} 180 180)`}
-                    className="transition-transform duration-500 ease-out"
+                <div className="st-in w-24 h-px bg-stone-300" />
+
+                <ul className="st-in space-y-2 font-mono text-xs text-[#57534E]">
+                  {activeChapter.bullets.map((bText) => (
+                    <li key={bText} className="flex items-center gap-2">
+                      <span style={{ color: activeChapter.accent }} className="font-bold">
+                        →
+                      </span>
+                      <span>{bText}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Kolom Tengah: Persistent Centered Kinetic Dial + Morphing 3D/2D Aperture */}
+              <div className="lg:col-span-5 flex items-center justify-center">
+                <div className="relative w-[300px] h-[300px] sm:w-[390px] sm:h-[390px] flex items-center justify-center">
+                  {/* Outer Multi-Arc Precision SVG Ring (Berputar halus mengikuti scroll) */}
+                  <svg
+                    ref={stageDialRef}
+                    viewBox="0 0 400 400"
+                    className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
                   >
-                    <line
-                      x1="180"
-                      y1="180"
-                      x2="180"
-                      y2="38"
-                      stroke="#B45309"
+                    <g transform={`rotate(${ringRotateDeg} 200 200)`}>
+                      <circle
+                        cx="200"
+                        cy="200"
+                        r="190"
+                        fill="none"
+                        stroke="#B45309"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray="240 960"
+                        strokeDashoffset="0"
+                        strokeOpacity="0.85"
+                      />
+                      <circle
+                        cx="200"
+                        cy="200"
+                        r="190"
+                        fill="none"
+                        stroke="#1D4ED8"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray="240 960"
+                        strokeDashoffset="-300"
+                        strokeOpacity="0.85"
+                      />
+                      <circle
+                        cx="200"
+                        cy="200"
+                        r="190"
+                        fill="none"
+                        stroke="#9F1239"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray="240 960"
+                        strokeDashoffset="-600"
+                        strokeOpacity="0.9"
+                      />
+                      <circle
+                        cx="200"
+                        cy="200"
+                        r="190"
+                        fill="none"
+                        stroke="#15803D"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray="240 960"
+                        strokeDashoffset="-900"
+                        strokeOpacity="0.85"
+                      />
+                    </g>
+
+                    {/* 72 Radial Precision Ticks */}
+                    {DIAL_TICKS.map((i) => {
+                      const ang = (i / 72) * Math.PI * 2 - Math.PI / 2;
+                      const isMajor = i % 6 === 0;
+                      const r1 = isMajor ? 168 : 173;
+                      const r2 = 181;
+                      return (
+                        <line
+                          key={i}
+                          x1={200 + Math.cos(ang) * r1}
+                          y1={200 + Math.sin(ang) * r1}
+                          x2={200 + Math.cos(ang) * r2}
+                          y2={200 + Math.sin(ang) * r2}
+                          stroke={isMajor ? activeChapter.accent : "#78716C"}
+                          strokeOpacity={isMajor ? 0.65 : 0.24}
+                          strokeWidth={isMajor ? 1.6 : 0.9}
+                          className="k-tick"
+                        />
+                      );
+                    })}
+
+                    {/* Cincin Progres Scroll Dalam */}
+                    <circle
+                      cx="200"
+                      cy="200"
+                      r="160"
+                      fill="none"
+                      stroke="rgba(28, 25, 23, 0.08)"
                       strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeOpacity="0.85"
                     />
-                    <circle cx="180" cy="38" r="4" fill="#B45309" />
-                  </g>
-                </svg>
+                    <circle
+                      cx="200"
+                      cy="200"
+                      r="160"
+                      fill="none"
+                      stroke={activeChapter.accent}
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 160}
+                      strokeDashoffset={2 * Math.PI * 160 * (1 - Math.max(0.06, stageProgress))}
+                      transform="rotate(-90 200 200)"
+                    />
+                  </svg>
 
-                {/* Readout Tengah Dial */}
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-stone-400">
-                    Okapi BM25
-                  </span>
-                  <span className="font-mono text-2xl sm:text-3xl font-extrabold text-[#1C1917] mt-0.5 tabular-nums">
-                    b = {activeB.b.toFixed(2)}
-                  </span>
-                  <span className="font-mono text-xs text-[#B45309] font-semibold mt-1 tabular-nums">
-                    Dev {dialNums.dev.toFixed(2).replace(".", ",")}%
-                  </span>
-                  <span className="font-mono text-[11px] text-[#15803D] font-semibold mt-0.5 tabular-nums">
-                    NDCG {dialNums.ndcg.toFixed(4).replace(".", ",")}
-                  </span>
+                  {/* Aperture Canvas 60fps di dalam cincin */}
+                  <canvas
+                    ref={stageCanvasRef}
+                    className="w-[240px] h-[240px] sm:w-[310px] sm:h-[310px] rounded-full"
+                  />
                 </div>
               </div>
 
-              {/* Legenda Ringkas Cincin */}
-              <div className="flex items-center gap-4 text-[11px] font-mono text-[#57534E] mt-3 tabular-nums">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#9F1239]" /> Pendek {dialNums.pendek}%
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#1D4ED8]" /> Sedang {dialNums.sedang}%
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#15803D]" /> Panjang {dialNums.panjang}%
-                </span>
-              </div>
-            </div>
-
-            {/* Kanan: Floating Formula Card + Tick Scrubber */}
-            <div className="lg:col-span-3 space-y-3 ch-reveal opacity-0">
-              <div className="rounded-2xl bg-white border border-stone-200/90 p-4 shadow-sm font-mono text-[11.5px] leading-relaxed text-stone-700">
-                <div className="text-stone-400 mb-1">// Konfigurasi aktif</div>
-                <div>
-                  <span className="text-[#1D4ED8] font-semibold">evaluateBM25</span>
-                  <span className="text-stone-500">({"{"}</span>
-                </div>
-                <div className="pl-3">
-                  k1: <span className="text-[#B45309] font-semibold">1.5</span>,
-                </div>
-                <div className="pl-3">
-                  b: <span className="text-[#9F1239] font-bold">{activeB.b.toFixed(2)}</span>,
-                </div>
-                <div className="pl-3">
-                  avgdl: <span className="text-[#B45309] font-semibold">{avgDocLength}</span>,
-                </div>
-                <div className="pl-3">
-                  loyalPct: <span className="text-[#15803D] font-semibold">{dialNums.loyal}%</span>,
-                </div>
-                <div className="pl-3">
-                  ndcg10: <span className="text-[#15803D] font-semibold">{dialNums.ndcg.toFixed(4)}</span>
-                </div>
-                <div className="text-stone-500">{"})"}</div>
-              </div>
-
-              {/* Scrubber Interaktif Parameter b */}
-              <div className="rounded-xl bg-white border border-stone-200/90 p-1.5 grid grid-cols-5 gap-1 shadow-sm">
-                {B_STEPS.map((st, idx) => {
-                  const active = idx === bIdx;
-                  return (
-                    <button
-                      key={st.label}
-                      type="button"
-                      onClick={() => setBIdx(idx)}
-                      className={`py-1.5 rounded-lg font-mono text-[11px] font-bold transition ${
-                        active
-                          ? st.b === 0.5
-                            ? "bg-[#15803D] text-white shadow-sm"
-                            : "bg-[#9F1239] text-white shadow-sm"
-                          : "text-stone-500 hover:text-[#1C1917] hover:bg-stone-100"
-                      }`}
-                    >
-                      {st.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <p className="text-xs text-[#57534E] leading-relaxed">{activeB.note}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* =================================================================== */}
-        {/* CHAPTER 3: BORDERLESS ECHARTS — KOMPARASI KINERJA IR TOP-10         */}
-        {/* =================================================================== */}
-        <section
-          id="ch-chart"
-          ref={chartSecRef}
-          className="min-h-[85vh] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-14 flex items-center border-t border-stone-200/80"
-        >
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-4 space-y-5">
-              <h2 className="ch-reveal opacity-0 text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] text-[#15803D]">
-                Terbukti Unggul
-                <span className="block text-[#1C1917]">di 10 Kueri Uji</span>
-              </h2>
-
-              <p className="ch-reveal opacity-0 text-sm sm:text-[15px] text-[#57534E] leading-[1.7]">
-                Evaluasi deterministik pada tiga metrik utama Information Retrieval menunjukkan
-                lonjakan konsisten saat normalisasi panjang <i>b</i> disetel ke <b className="text-[#1C1917]">0,50</b>.
-              </p>
-
-              <div className="ch-reveal opacity-0 w-24 h-px bg-stone-300" />
-
-              <ul className="ch-reveal opacity-0 space-y-2.5 font-mono text-xs text-[#57534E]">
-                <li className="flex items-center gap-2">
-                  <span className="text-[#15803D] font-bold">→</span> PRECISION@10: 0,80 → 1,00
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-[#15803D] font-bold">→</span> MAP@10: 0,73 → 1,00
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="text-[#15803D] font-bold">→</span> NDCG@10: 0,5921 → 0,8878
-                </li>
-              </ul>
-
-              <div className="ch-reveal opacity-0 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onEnterApp("analytics")}
-                  className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#15803D] hover:text-emerald-800 transition"
+              {/* Kolom Kanan: Floating Code Card + Live Tick Scrubber (Homage 00:02–00:14) */}
+              <div className="lg:col-span-3 space-y-3">
+                <div
+                  ref={stageCodeRef}
+                  className="rounded-2xl bg-white/95 border border-stone-200/90 p-4 shadow-sm font-mono text-[11.5px] leading-relaxed"
                 >
-                  BUKA ANALITIK VISUAL LENGKAP
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+                  {activeChapter.codeLines.map((line, i) => (
+                    <div key={i} className={`whitespace-pre ${line.cls}`}>
+                      {line.text}
+                    </div>
+                  ))}
+                </div>
 
-            {/* Kanan: ECharts Transparan Tanpa Kotak */}
-            <div className="lg:col-span-8 ch-reveal opacity-0">
-              <div ref={echartElRef} className="w-full h-[340px] sm:h-[390px]" />
+                {/* Live Scroll Tick Scrubber Bar */}
+                <div className="rounded-xl bg-white/95 border border-stone-200/90 px-3 py-2.5 shadow-sm space-y-2">
+                  <div className="flex items-center justify-between gap-[2px] h-4">
+                    {SCRUB_TICKS.map((tk) => {
+                      const isPlayhead = tk === activeScrubTick;
+                      const isPassed = tk < activeScrubTick;
+                      return (
+                        <span
+                          key={tk}
+                          className={`block rounded-full transition-all duration-150 ${
+                            isPlayhead
+                              ? "w-[3px] h-4 bg-[#9F1239]"
+                              : isPassed
+                                ? "w-[1.5px] h-2.5 bg-stone-500"
+                                : "w-[1.5px] h-2 bg-stone-200"
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {STAGE_CHAPTERS.map((ch, i) => (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => scrollToStageChapter(i)}
+                        className={`py-1 rounded-md font-mono text-[10px] font-bold transition ${
+                          i === stageIdx
+                            ? "bg-[#9F1239] text-white"
+                            : "text-stone-500 hover:bg-stone-100 hover:text-[#1C1917]"
+                        }`}
+                      >
+                        {ch.num}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
         {/* =================================================================== */}
-        {/* CHAPTER 4: 4 MODUL LANGSUNG KLIK + TIM KELOMPOK 8 + CLOSING CTA     */}
+        {/* SECTION 3: ARSITEKTUR MODULAR + KOMPOSISI KORPUS (HOMAGE 00:16)     */}
         {/* =================================================================== */}
         <section
-          id="ch-modules"
-          ref={modulesSecRef}
-          className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-14 border-t border-stone-200/80 space-y-10"
+          id="sec-modules"
+          ref={modulesRef}
+          className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-16 border-t border-stone-200/80 space-y-10"
         >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+            <div className="lg:col-span-7 space-y-3">
+              <p className="sec-reveal opacity-0 font-mono text-[11px] font-semibold uppercase tracking-widest text-[#9F1239]">
+                Arsitektur Modular Aplikasi
+              </p>
+              <h2 className="sec-reveal opacity-0 text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] text-[#1C1917]">
+                Empat Modul Eksplorasi dalam Satu Workspace
+              </h2>
+              <p className="sec-reveal opacity-0 text-sm sm:text-[15px] text-[#57534E] leading-relaxed max-w-xl">
+                Pilih modul yang ingin Anda buka secara langsung — mulai dari uji kueri real-time,
+                analitik visual 3D/2D, penjelajah database, hingga log eksperimen.
+              </p>
+            </div>
+
+            {/* Corpus Composition Bar (Homage 00:16 Bundle Size Bar) */}
+            <div className="lg:col-span-5 sec-reveal opacity-0 rounded-2xl bg-white border border-stone-200/90 p-4 shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="font-semibold text-[#1C1917]">Komposisi Korpus Aktif</span>
+                <span className="font-bold text-[#9F1239]">{totalCustomers} Profil</span>
+              </div>
+              <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-stone-100">
+                <div style={{ width: "25.92%" }} className="bg-[#15803D]" title="Klaster 1 Loyal: 25,92%" />
+                <div style={{ width: "49.71%" }} className="bg-[#1D4ED8]" title="Klaster 2 Reguler: 49,71%" />
+                <div style={{ width: "24.37%" }} className="bg-[#D97706]" title="Klaster 3 Berisiko: 24,37%" />
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-[11px] font-mono text-[#57534E]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#15803D]" /> K1 25,9%
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#1D4ED8]" /> K2 49,7%
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#D97706]" /> K3 24,4%
+                </span>
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               {
@@ -1132,7 +1140,7 @@ export default function LandingView({ onEnterApp, stats }) {
                 key={tab}
                 type="button"
                 onClick={() => onEnterApp(tab)}
-                className="ch-reveal opacity-0 group text-left rounded-2xl bg-white hover:bg-rose-50/40 border border-stone-200/90 hover:border-[#9F1239]/45 p-5 shadow-sm flex flex-col justify-between gap-4 transition"
+                className="sec-reveal opacity-0 group text-left rounded-2xl bg-white hover:bg-rose-50/40 border border-stone-200/90 hover:border-[#9F1239]/45 p-5 shadow-sm flex flex-col justify-between gap-4 transition"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -1153,39 +1161,70 @@ export default function LandingView({ onEnterApp, stats }) {
               </button>
             ))}
           </div>
+        </section>
 
-          {/* Tim Peneliti + Final CTA */}
-          <div className="ch-reveal opacity-0 flex flex-col lg:flex-row lg:items-end justify-between gap-8 pt-6 border-t border-stone-200/80">
-            <div className="space-y-3">
-              <p className="font-mono text-[11px] uppercase tracking-widest text-stone-500">
-                Tim Pengembang • Kelompok 8 • S1 PTI UNESA
-              </p>
-              <div className="flex flex-wrap gap-2 text-xs">
-                {TEAM_MEMBERS.map((name) => (
-                  <span
-                    key={name}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-stone-200/90 text-[#1C1917] font-medium shadow-sm"
-                  >
-                    {name}
-                  </span>
-                ))}
+        {/* =================================================================== */}
+        {/* SECTION 4: CLOSING LAUNCHPAD CARD (HOMAGE 00:24) + TIM KELOMPOK 8   */}
+        {/* =================================================================== */}
+        <section
+          id="sec-start"
+          ref={startRef}
+          className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-14 border-t border-stone-200/80"
+        >
+          <div className="sec-reveal opacity-0 relative overflow-hidden rounded-3xl bg-white border border-stone-200/90 p-7 sm:p-10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            {/* Vertical Spectrum Accent Strip (Homage 00:24) */}
+            <div className="hidden sm:block absolute right-0 top-0 bottom-0 w-2 bg-gradient-to-b from-[#9F1239] via-[#D97706] via-[#15803D] to-[#1D4ED8]" />
+
+            <div className="space-y-4 max-w-2xl">
+              <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-[#9F1239] font-bold">
+                <BrandLogo size={22} className="rounded-md" />
+                Siap Menguji Model?
               </div>
-              <p className="text-xs text-stone-500">
-                Dosen Pengampu:{" "}
-                <span className="text-[#1C1917] font-semibold">
-                  Muhammad Sonhaji Akbar, S.Pd., M.Kom.
-                </span>
-              </p>
+
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.18] text-[#1C1917]">
+                Mulai Eksplorasi Pemeringkatan Sekarang.
+              </h2>
+
+              <div className="space-y-2 pt-1">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-stone-400">
+                  Tim Pengembang • Kelompok 8 • S1 PTI Universitas Negeri Surabaya
+                </p>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {TEAM_MEMBERS.map((name) => (
+                    <span
+                      key={name}
+                      className="px-3 py-1 rounded-lg bg-[#FAF9F6] border border-stone-200/90 text-[#1C1917] font-medium"
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-xs text-[#57534E]">
+                  Dosen Pengampu:{" "}
+                  <span className="text-[#1C1917] font-semibold">
+                    Muhammad Sonhaji Akbar, S.Pd., M.Kom.
+                  </span>
+                </p>
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onEnterApp("search")}
-              className="shrink-0 inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-sm font-extrabold transition shadow-sm"
-            >
-              Masuk ke Workspace Komparasi
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            <div className="shrink-0 flex flex-col sm:flex-row lg:flex-col gap-3 sm:pr-4">
+              <button
+                type="button"
+                onClick={() => onEnterApp("search")}
+                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-sm font-extrabold transition shadow-sm"
+              >
+                Masuk ke Workspace Komparasi
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onEnterApp("analytics")}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#FAF9F6] hover:bg-stone-100 border border-stone-200 text-[#1C1917] text-xs font-bold transition"
+              >
+                Buka Analitik Visual
+              </button>
+            </div>
           </div>
         </section>
       </main>
