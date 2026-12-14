@@ -17,7 +17,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata = {
-  title: "STKI Kelompok 8 — Komparasi TF-IDF & Okapi BM25 Berbasis K-Means",
+  title: "Komparasi TF-IDF & BM25 - STKI Kelompok 8",
   description:
     "Aplikasi Temu Kembali Informasi Profil Pelanggan E-Commerce berbasis Supabase PostgreSQL & Next.js (UNESA).",
 };
@@ -32,7 +32,7 @@ export default function RootLayout({ children }) {
           crossOrigin="anonymous"
         />
       </head>
-      <body className="min-h-screen antialiased font-sans text-slate-900 bg-slate-50">
+      <body className="min-h-screen antialiased font-sans text-[#1C1917] bg-[#FAF9F6]">
         {children}
         <Script
           src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
