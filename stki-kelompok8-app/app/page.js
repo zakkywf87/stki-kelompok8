@@ -588,8 +588,8 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Asymmetric Editorial Bento KPI Strip */}
-        {stats && (
+        {/* Asymmetric Editorial Bento KPI Strip (Khusus Tab Komparasi IR) */}
+        {activeTab === "search" && stats && (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-3">
             <div className="lg:col-span-4 bento-card p-3.5 flex items-center justify-between gap-3 bg-gradient-to-br from-white via-white to-rose-50/40">
               <div className="min-w-0">
