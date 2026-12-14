@@ -116,6 +116,9 @@ export default function AnalyticsPanel() {
   // State 3D Scatter
   const [rotation, setRotation] = useState({ yaw: 0.65, pitch: 0.42 });
   const [kmeansViewMode, setKmeansViewMode] = useState("3d"); // "3d" | "pca" | "boxplot"
+  const [scatterProgress, setScatterProgress] = useState(0);
+  const [lengthInView, setLengthInView] = useState(false);
+  const [curveInView, setCurveInView] = useState(false);
   const [activeView, setActiveView] = useState("3d");
   const [autoRotate, setAutoRotate] = useState(true);
   const [showCentroids, setShowCentroids] = useState(true);
@@ -161,6 +164,49 @@ export default function AnalyticsPanel() {
   useEffect(() => {
     fetchAnalytics();
   }, [fetchAnalytics]);
+
+  // Animasi masuk titik 3D Scatter (mengembang halus dari pusat) saat data dimuat atau mode kembali ke 3D
+  useEffect(() => {
+    if (!data || kmeansViewMode !== "3d") return;
+    const animObj = { p: 0 };
+    const anim = anime({
+      targets: animObj,
+      p: 1,
+      duration: 950,
+      easing: "easeOutExpo",
+      update: () => setScatterProgress(animObj.p),
+    });
+    return () => anim.pause();
+  }, [data, kmeansViewMode]);
+
+  // Tunda animasi Grafik 2 & Grafik 3 hingga pengguna men-scroll ke panel bawah
+  useEffect(() => {
+    if (!data) return;
+    const elL = lengthChartElRef.current;
+    const elC = curveChartElRef.current;
+    if (!elL && !elC) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          if (entry.target === elL) {
+            setLengthInView(true);
+            io.unobserve(elL);
+          }
+          if (entry.target === elC) {
+            setCurveInView(true);
+            io.unobserve(elC);
+          }
+        }
+      },
+      { threshold: 0.2 }
+    );
+
+    if (elL) io.observe(elL);
+    if (elC) io.observe(elC);
+    return () => io.disconnect();
+  }, [data]);
 
   // Auto-rotate 3D Scatter
   useEffect(() => {
@@ -347,18 +393,19 @@ export default function AnalyticsPanel() {
       ctx.fillText(ax.label, ax.to.sx + 6, ax.to.sy + 4);
     }
 
+    const reveal = Math.max(0.05, scatterProgress);
     const projected = [];
     for (const pt of normalizedPoints) {
       if (!visibleClusters[pt.c]) continue;
-      const p = project3D(pt.nx, pt.ny, pt.nz, yaw, pitch, width, height, scale);
+      const p = project3D(pt.nx * reveal, pt.ny * reveal, pt.nz * reveal, yaw, pitch, width, height, scale);
       projected.push({ ...pt, ...p });
     }
     projected.sort((a, bPt) => a.depth - bPt.depth);
     projectedRef.current = projected;
 
     for (const pt of projected) {
-      const alpha = Math.max(0.42, Math.min(0.88, 0.55 + (pt.depth + 1.2) * 0.18));
-      const radius = Math.max(2.6, Math.min(5.2, 3.4 * pt.persp));
+      const alpha = Math.max(0.42, Math.min(0.88, 0.55 + (pt.depth + 1.2) * 0.18)) * reveal;
+      const radius = Math.max(1.5, Math.min(5.2, 3.4 * pt.persp * reveal));
       const isHovered = hoveredPoint && hoveredPoint.id === pt.id;
 
       ctx.beginPath();
@@ -405,14 +452,14 @@ export default function AnalyticsPanel() {
         ctx.restore();
       }
     }
-  }, [data, normalizedPoints, normalizedCentroids, rotation, visibleClusters, hoveredPoint, showCentroids, kmeansViewMode]);
+  }, [data, normalizedPoints, normalizedCentroids, rotation, visibleClusters, hoveredPoint, showCentroids, kmeansViewMode, scatterProgress]);
 
   // =========================================================================
   // 2. APACHE ECHARTS — GRAFIK 2 (PROPORSI PANJANG | DEVIASI | KINERJA IR)
   // =========================================================================
   useEffect(() => {
     const el = lengthChartElRef.current;
-    if (!el || !data || !modelSeries.length) return;
+    if (!el || !data || !modelSeries.length || !lengthInView) return;
 
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     lengthChartInstRef.current = chart;
@@ -429,8 +476,9 @@ export default function AnalyticsPanel() {
     const activeModels = isArticle ? modelSeries : modelSeries.filter((m) => m.key !== "baseline");
 
     const option = {
-      animationDuration: 720,
+      animationDuration: 920,
       animationEasing: "cubicOut",
+      animationDelay: (idx) => idx * 75,
       animationDurationUpdate: 520,
       animationEasingUpdate: "cubicInOut",
       textStyle: {
@@ -679,14 +727,14 @@ export default function AnalyticsPanel() {
     return () => {
       ro.disconnect();
     };
-  }, [data, modelSeries, lengthChartMode, focusedModel]);
+  }, [data, modelSeries, lengthChartMode, focusedModel, lengthInView]);
 
   // =========================================================================
   // 3. APACHE ECHARTS — GRAFIK 3 (KURVA SENSITIVITAS b + DUAL AXIS NDCG@10)
   // =========================================================================
   useEffect(() => {
     const el = curveChartElRef.current;
-    if (!el || !data?.sensitivityCurve?.length) return;
+    if (!el || !data?.sensitivityCurve?.length || !curveInView) return;
 
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     curveChartInstRef.current = chart;
@@ -708,7 +756,7 @@ export default function AnalyticsPanel() {
     const optPoint = curve.find((d) => d.b === 0.5) || curve[2];
 
     const option = {
-      animationDuration: 750,
+      animationDuration: 1150,
       animationEasing: "cubicOut",
       textStyle: {
         fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
@@ -1006,7 +1054,7 @@ export default function AnalyticsPanel() {
       chart.off("click", handleSeriesClick);
       zr.off("click", handleZrClick);
     };
-  }, [data, activeBIdx, curveRightMode]);
+  }, [data, activeBIdx, curveRightMode, curveInView]);
 
   // Cleanup kedua instance ECharts saat komponen unmount
   useEffect(() => {
@@ -1334,48 +1382,48 @@ export default function AnalyticsPanel() {
               showCentroids={showCentroids}
             />
           ) : (
-          <div className="relative rounded-xl overflow-hidden border border-stone-200 bg-white select-none shadow-inner">
-            <canvas
-              ref={canvasRef}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerLeave={() => {
-                handlePointerUp();
-                setHoveredPoint(null);
-              }}
-              className="w-full h-[380px] sm:h-[420px] block cursor-grab active:cursor-grabbing touch-none"
-            />
+            <div className="relative rounded-xl overflow-hidden border border-stone-200 bg-white select-none shadow-inner">
+              <canvas
+                ref={canvasRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerLeave={() => {
+                  handlePointerUp();
+                  setHoveredPoint(null);
+                }}
+                className="w-full h-[380px] sm:h-[420px] block cursor-grab active:cursor-grabbing touch-none"
+              />
 
-            {hoveredPoint && (
-              <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm text-[#1C1917] border border-stone-200 rounded-xl p-3 text-xs shadow-lg pointer-events-none min-w-[210px]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-bold text-sm">{hoveredPoint.id}</span>
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: CLUSTER_STYLE[hoveredPoint.c]?.color }}
-                  />
+              {hoveredPoint && (
+                <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm text-[#1C1917] border border-stone-200 rounded-xl p-3 text-xs shadow-lg pointer-events-none min-w-[210px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-sm">{hoveredPoint.id}</span>
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: CLUSTER_STYLE[hoveredPoint.c]?.color }}
+                    />
+                  </div>
+                  <p className="text-[#57534E] text-[11px] mt-0.5 font-medium">
+                    {CLUSTER_STYLE[hoveredPoint.c]?.name}
+                  </p>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 pt-2 border-t border-stone-100 text-[11px] tabular-nums">
+                    <span className="text-[#57534E]">Recency:</span>
+                    <span className="font-mono font-semibold text-right">{hoveredPoint.r} hari</span>
+                    <span className="text-[#57534E]">Frequency:</span>
+                    <span className="font-mono font-semibold text-right">{hoveredPoint.f}x</span>
+                    <span className="text-[#57534E]">Monetary:</span>
+                    <span className="font-mono font-semibold text-right">
+                      ₹{Number(hoveredPoint.m).toLocaleString("id-ID")}
+                    </span>
+                    <span className="text-[#57534E]">Panjang Profil:</span>
+                    <span className="font-mono font-semibold text-right">
+                      {hoveredPoint.len} tok ({hoveredPoint.cat})
+                    </span>
+                  </div>
                 </div>
-                <p className="text-[#57534E] text-[11px] mt-0.5 font-medium">
-                  {CLUSTER_STYLE[hoveredPoint.c]?.name}
-                </p>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 pt-2 border-t border-stone-100 text-[11px] tabular-nums">
-                  <span className="text-[#57534E]">Recency:</span>
-                  <span className="font-mono font-semibold text-right">{hoveredPoint.r} hari</span>
-                  <span className="text-[#57534E]">Frequency:</span>
-                  <span className="font-mono font-semibold text-right">{hoveredPoint.f}x</span>
-                  <span className="text-[#57534E]">Monetary:</span>
-                  <span className="font-mono font-semibold text-right">
-                    ₹{Number(hoveredPoint.m).toLocaleString("id-ID")}
-                  </span>
-                  <span className="text-[#57534E]">Panjang Profil:</span>
-                  <span className="font-mono font-semibold text-right">
-                    {hoveredPoint.len} tok ({hoveredPoint.cat})
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
           )}
 
           <div className="overflow-x-auto border border-stone-200/80 rounded-xl">
