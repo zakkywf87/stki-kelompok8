@@ -33,6 +33,7 @@ import AnalyticsPanel from "@/components/AnalyticsPanel";
 import FormulaModal from "@/components/FormulaModal";
 import IRMotionLayer from "@/components/IRMotionLayer";
 import CategoryTokenPicker from "@/components/CategoryTokenPicker";
+import CustomSelect from "@/components/CustomSelect";
 
 const PREFIX_META = {
   brand: { label: "Merek" },
@@ -1249,32 +1250,32 @@ export default function HomePage() {
           <div className="bento-card p-4 space-y-3.5">
             <div className="flex flex-col md:flex-row gap-2.5 justify-between">
               <div className="flex flex-wrap gap-2">
-                <select
+                <CustomSelect
                   value={custCluster}
-                  onChange={(e) => {
-                    setCustCluster(e.target.value);
+                  onChange={(val) => {
+                    setCustCluster(val);
                     setCustPage(1);
                   }}
-                  className="px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white text-[#1C1917]"
-                >
-                  <option value="all">Semua Klaster K-Means</option>
-                  <option value="1">Klaster 1 (Loyal / High-Value)</option>
-                  <option value="2">Klaster 2 (Reguler / Aktif)</option>
-                  <option value="3">Klaster 3 (Berisiko / Dorman)</option>
-                </select>
-                <select
+                  options={[
+                    { value: "all", label: "Semua Klaster K-Means", dot: "#78716C" },
+                    { value: "1", label: "Klaster 1 (Loyal / High-Value)", dot: "#2CA02C" },
+                    { value: "2", label: "Klaster 2 (Reguler / Aktif)", dot: "#1F77B4" },
+                    { value: "3", label: "Klaster 3 (Berisiko / Dorman)", dot: "#FF7F0E" },
+                  ]}
+                />
+                <CustomSelect
                   value={custLength}
-                  onChange={(e) => {
-                    setCustLength(e.target.value);
+                  onChange={(val) => {
+                    setCustLength(val);
                     setCustPage(1);
                   }}
-                  className="px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white text-[#1C1917]"
-                >
-                  <option value="all">Semua Kategori Panjang</option>
-                  <option value="Pendek">Pendek (7–14 token)</option>
-                  <option value="Sedang">Sedang (15–28 token)</option>
-                  <option value="Panjang">Panjang (29–70 token)</option>
-                </select>
+                  options={[
+                    { value: "all", label: "Semua Kategori Panjang", dot: "#78716C" },
+                    { value: "Pendek", label: "Pendek (7–14 token)", dot: "#D97706" },
+                    { value: "Sedang", label: "Sedang (15–28 token)", dot: "#1D4ED8" },
+                    { value: "Panjang", label: "Panjang (29–70 token)", dot: "#9F1239" },
+                  ]}
+                />
               </div>
               <input
                 type="text"
