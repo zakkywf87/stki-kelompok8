@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import DiagnosticCharts from "./DiagnosticCharts";
+import KMeans2DViews from "./KMeans2DViews";
 
 // Pewarnaan Klaster K-Means (Matplotlib tab10)
 const CLUSTER_STYLE = {
@@ -114,6 +115,7 @@ export default function AnalyticsPanel() {
 
   // State 3D Scatter
   const [rotation, setRotation] = useState({ yaw: 0.65, pitch: 0.42 });
+  const [kmeansViewMode, setKmeansViewMode] = useState("3d"); // "3d" | "pca" | "boxplot"
   const [activeView, setActiveView] = useState("3d");
   const [autoRotate, setAutoRotate] = useState(true);
   const [showCentroids, setShowCentroids] = useState(true);
@@ -403,7 +405,7 @@ export default function AnalyticsPanel() {
         ctx.restore();
       }
     }
-  }, [data, normalizedPoints, normalizedCentroids, rotation, visibleClusters, hoveredPoint, showCentroids]);
+  }, [data, normalizedPoints, normalizedCentroids, rotation, visibleClusters, hoveredPoint, showCentroids, kmeansViewMode]);
 
   // =========================================================================
   // 2. APACHE ECHARTS — GRAFIK 2 (PROPORSI PANJANG | DEVIASI | KINERJA IR)
@@ -1217,45 +1219,72 @@ export default function AnalyticsPanel() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80 text-[11px]">
-              {VIEW_PRESETS.map((vp) => (
+            <div className="flex items-center bg-rose-50/70 p-0.5 rounded-lg border border-rose-200/80 text-[11px]">
+              {[
+                { id: "3d", label: "3D RFM" },
+                { id: "pca", label: "PCA 2D" },
+                { id: "boxplot", label: "Boxplot RFM" },
+              ].map((m) => (
                 <button
-                  key={vp.id}
+                  key={m.id}
                   type="button"
-                  onClick={() => applyViewPreset(vp)}
+                  onClick={() => setKmeansViewMode(m.id)}
                   className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                    activeView === vp.id
-                      ? "bg-white text-[#9F1239] shadow-sm"
-                      : "text-[#57534E] hover:text-[#1C1917]"
+                    kmeansViewMode === m.id
+                      ? "bg-[#9F1239] text-white shadow-sm"
+                      : "text-[#9F1239]/80 hover:text-[#9F1239]"
                   }`}
                 >
-                  {vp.label}
+                  {m.label}
                 </button>
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowCentroids((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                showCentroids
-                  ? "bg-rose-50 text-[#D62728] border-rose-200"
-                  : "bg-white text-stone-500 border-stone-200"
-              }`}
-              title="Tampilkan / sembunyikan posisi Centroid Klaster (✕)"
-            >
-              <Crosshair className="w-3.5 h-3.5" />
-              Centroid ✕
-            </button>
+            {kmeansViewMode === "3d" && (
+              <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80 text-[11px]">
+                {VIEW_PRESETS.map((vp) => (
+                  <button
+                    key={vp.id}
+                    type="button"
+                    onClick={() => applyViewPreset(vp)}
+                    className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                      activeView === vp.id
+                        ? "bg-white text-[#9F1239] shadow-sm"
+                        : "text-[#57534E] hover:text-[#1C1917]"
+                    }`}
+                  >
+                    {vp.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
-            <button
-              type="button"
-              onClick={() => setAutoRotate((v) => !v)}
-              className="btn-tactile-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-            >
-              {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {autoRotate ? "Jeda" : "Putar"}
-            </button>
+            {kmeansViewMode !== "boxplot" && (
+              <button
+                type="button"
+                onClick={() => setShowCentroids((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                  showCentroids
+                    ? "bg-rose-50 text-[#D62728] border-rose-200"
+                    : "bg-white text-stone-500 border-stone-200"
+                }`}
+                title="Tampilkan / sembunyikan posisi Centroid Klaster (✕)"
+              >
+                <Crosshair className="w-3.5 h-3.5" />
+                Centroid ✕
+              </button>
+            )}
+
+            {kmeansViewMode === "3d" && (
+              <button
+                type="button"
+                onClick={() => setAutoRotate((v) => !v)}
+                className="btn-tactile-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+              >
+                {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {autoRotate ? "Jeda" : "Putar"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -1296,6 +1325,15 @@ export default function AnalyticsPanel() {
             </span>
           </div>
 
+          {kmeansViewMode !== "3d" ? (
+            <KMeans2DViews
+              mode={kmeansViewMode}
+              rfmPoints={data.rfmPoints}
+              centroids={data.centroids}
+              visibleClusters={visibleClusters}
+              showCentroids={showCentroids}
+            />
+          ) : (
           <div className="relative rounded-xl overflow-hidden border border-stone-200 bg-white select-none shadow-inner">
             <canvas
               ref={canvasRef}
@@ -1338,6 +1376,7 @@ export default function AnalyticsPanel() {
               </div>
             )}
           </div>
+          )}
 
           <div className="overflow-x-auto border border-stone-200/80 rounded-xl">
             <table className="w-full text-xs text-left">
@@ -1375,7 +1414,7 @@ export default function AnalyticsPanel() {
         </div>
       </div>
 
-      {/* SECTION 1.5: DIAGNOSTIK DATA (ELBOW-SILHOUETTE & HISTOGRAM PANJANG DOKUMEN) */}
+      {/* SECTION 1.5: DIAGNOSTIK DATA (ELBOW-SILHOUETTE K-MEANS & HISTOGRAM PANJANG DOKUMEN) */}
       <DiagnosticCharts data={data} />
 
       {/* SECTION 2 & 3: APACHE ECHARTS + ANIME.JS */}
