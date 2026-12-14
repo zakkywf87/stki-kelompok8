@@ -507,7 +507,7 @@ export default function HomePage() {
           >
             {[
               { id: "search", label: "Komparasi IR", Icon: Search },
-              { id: "analytics", label: "Analitik 3D", Icon: BarChart3 },
+              { id: "analytics", label: "Analitik Visual", Icon: BarChart3 },
               { id: "customers", label: "Database", Icon: Users },
               { id: "logs", label: "Riwayat", Icon: History },
             ].map(({ id, label, Icon }) => {
