@@ -153,6 +153,17 @@ export default function HomePage() {
 
   const activeTokens = useMemo(() => query.trim().split(/\s+/).filter(Boolean), [query]);
 
+  // Judul tab browser dinamis mengikuti tab aktif (spesifik di depan, nama proyek di belakang)
+  useEffect(() => {
+    const TAB_TITLES = {
+      search: "Komparasi TF-IDF & BM25 - STKI Kelompok 8",
+      analytics: "Analitik Visual - STKI Kelompok 8",
+      customers: "Database Profil - STKI Kelompok 8",
+      logs: "Riwayat Pencarian - STKI Kelompok 8",
+    };
+    document.title = TAB_TITLES[activeTab] || TAB_TITLES.search;
+  }, [activeTab]);
+
   // Keyboard shortcuts: "/" fokus pencarian, "Esc" tutup modal/drawer
   useEffect(() => {
     const onKeyDown = (e) => {
