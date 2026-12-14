@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
 import BrandLogo from "@/components/BrandLogo";
+import LandingView from "@/components/LandingView";
 import FormulaModal from "@/components/FormulaModal";
 import IRMotionLayer from "@/components/IRMotionLayer";
 import CategoryTokenPicker from "@/components/CategoryTokenPicker";
@@ -109,6 +110,7 @@ function getMatchedTokenCounts(profileText, queryTerms) {
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState("search");
+  const [showLanding, setShowLanding] = useState(true);
   const [dbStatus, setDbStatus] = useState({ loading: true, connected: false, error: "" });
   const [stats, setStats] = useState(null);
   const [benchmarkQueries, setBenchmarkQueries] = useState([]);
@@ -155,6 +157,10 @@ export default function HomePage() {
 
   // Judul tab browser dinamis mengikuti tab aktif (spesifik di depan, nama proyek di belakang)
   useEffect(() => {
+    if (showLanding) {
+      document.title = "Beranda - STKI Kelompok 8";
+      return;
+    }
     const TAB_TITLES = {
       search: "Komparasi TF-IDF & BM25 - STKI Kelompok 8",
       analytics: "Analitik Visual - STKI Kelompok 8",
@@ -162,7 +168,7 @@ export default function HomePage() {
       logs: "Riwayat Pencarian - STKI Kelompok 8",
     };
     document.title = TAB_TITLES[activeTab] || TAB_TITLES.search;
-  }, [activeTab]);
+  }, [activeTab, showLanding]);
 
   // Keyboard shortcuts: "/" fokus pencarian, "Esc" tutup modal/drawer
   useEffect(() => {
@@ -478,6 +484,18 @@ export default function HomePage() {
   const maxTfidfScore = searchResult?.tfidfResults?.[0]?.score || 1;
   const maxBm25Score = searchResult?.bm25Results?.[0]?.score || 1;
 
+  const handleEnterApp = (targetTab = "search") => {
+    setActiveTab(targetTab);
+    setShowLanding(false);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  if (showLanding) {
+    return <LandingView onEnterApp={handleEnterApp} stats={stats} />;
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <IRMotionLayer
@@ -499,9 +517,9 @@ export default function HomePage() {
           {/* Editorial Brand Identity */}
           <button
             type="button"
-            onClick={() => setActiveTab("search")}
+            onClick={() => setShowLanding(true)}
             className="flex items-center gap-3 text-left group focus:outline-none"
-            title="Kembali ke beranda Komparasi IR"
+            title="Kembali ke beranda"
           >
             <BrandLogo
               size={36}
