@@ -14,12 +14,37 @@ import BrandLogo from "@/components/BrandLogo";
 
 const STAGE_CHAPTERS = [
   {
+    id: "hero",
+    num: "00",
+    eyebrow: "STKI • KELOMPOK 8 UNESA",
+    accent: "#9F1239",
+    titleTop: "Komparasi",
+    titleBottom: "TF-IDF vs BM25",
+    desc: "Uji akurasi temu kembali pada 3.291 profil pelanggan berbasis K-Means, atur normalisasi b secara real-time, dan audit setiap bobot token.",
+    isHero: true,
+    bullets: [
+      "10.000 TRANSAKSI → 3.291 PROFIL",
+      "3 KLASTER K-MEANS • LIVE SQL",
+      "AUDIT RUMUS KATEX INTERAKTIF",
+    ],
+    codeLines: [
+      { text: "// Arsitektur Sistem IR", cls: "text-stone-400" },
+      { text: "initRetrievalEngine({", cls: "text-[#9F1239] font-semibold" },
+      { text: "  korpus: '3.291 profil',", cls: "text-[#1C1917]" },
+      { text: "  transaksi: 10000,", cls: "text-[#1D4ED8]" },
+      { text: "  klaster: '3 K-Means',", cls: "text-[#15803D] font-semibold" },
+      { text: "})", cls: "text-[#9F1239] font-semibold" },
+    ],
+  },
+  {
     id: "clockwork",
     num: "01",
+    eyebrow: "BAB 01 / 04",
     accent: "#B45309",
     titleTop: "Presisi Normalisasi",
     titleBottom: "Parameter b",
     desc: "Mengatur penalti panjang dokumen b secara presisi agar profil pelanggan pendek, sedang, dan panjang tampil proporsional.",
+    isHero: false,
     bullets: [
       "DEVIASI BIAS 89,46% → 12,54%",
       "KLASTER LOYAL 14% → 41%",
@@ -37,10 +62,12 @@ const STAGE_CHAPTERS = [
   {
     id: "stagger",
     num: "02",
+    eyebrow: "BAB 02 / 04",
     accent: "#1D4ED8",
     titleTop: "Distribusi Korpus",
     titleBottom: "3.291 Profil",
     desc: "10.000 transaksi e-commerce diagregasi menjadi 3.291 profil dokumen terstruktur dengan 71 token fitur berprefiks.",
+    isHero: false,
     bullets: [
       "PENDEK (7–14 TOKEN): 42,27%",
       "SEDANG (15–28 TOKEN): 40,17%",
@@ -58,10 +85,12 @@ const STAGE_CHAPTERS = [
   {
     id: "kmeans3d",
     num: "03",
+    eyebrow: "BAB 03 / 04",
     accent: "#9F1239",
     titleTop: "Segmentasi 3D",
     titleBottom: "K-Means RFM",
     desc: "Pemetaan pelanggan ke dalam tiga klaster nilai (Loyal, Reguler, Berisiko) berbasis Recency, Frequency, dan Monetary.",
+    isHero: false,
     bullets: [
       "KLASTER 1 LOYAL: 853 (25,9%)",
       "KLASTER 2 REGULER: 1.636 (49,7%)",
@@ -79,10 +108,12 @@ const STAGE_CHAPTERS = [
   {
     id: "metrics",
     num: "04",
+    eyebrow: "BAB 04 / 04",
     accent: "#15803D",
     titleTop: "Terbukti Unggul",
     titleBottom: "di 10 Kueri Uji",
     desc: "Pengujian deterministik pada metrik utama Information Retrieval menunjukkan lonjakan stabil pada BM25 (b = 0,50).",
+    isHero: false,
     bullets: [
       "PRECISION@10: 0,80 → 1,00",
       "MAP@10: 0,73 → 1,00",
@@ -167,13 +198,23 @@ const smoothstep = (t) => {
 };
 
 // ===========================================================================
-// PEMBANGKIT 126 PARTIKEL PERSISTEN YANG BERTRANSFORMASI HALUS DI 4 BAB SCROLL
+// PEMBANGKIT 126 PARTIKEL PERSISTEN UNTUK 5 FASE TERPADU (HERO -> 01 -> 02 -> 03 -> 04)
 // ===========================================================================
 function createMorphParticles() {
   const centers3D = [
     { cid: 1, color: "#15803D", cx: -0.58, cy: 0.28, cz: 0.22 },
     { cid: 2, color: "#1D4ED8", cx: 0.54, cy: 0.3, cz: -0.2 },
     { cid: 3, color: "#D97706", cx: 0.04, cy: -0.58, cz: 0.14 },
+  ];
+
+  const heroRings = [
+    { x: -1.08, r: 0.54, color: "#D97706" },
+    { x: -0.72, r: 0.72, color: "#1D4ED8" },
+    { x: -0.36, r: 0.88, color: "#9F1239" },
+    { x: 0.0, r: 0.96, color: "#9F1239" },
+    { x: 0.36, r: 0.88, color: "#15803D" },
+    { x: 0.72, r: 0.72, color: "#15803D" },
+    { x: 1.08, r: 0.54, color: "#1D4ED8" },
   ];
 
   const gridSlots = [];
@@ -214,6 +255,10 @@ function createMorphParticles() {
   for (let cIdx = 0; cIdx < 3; cIdx++) {
     const c = centers3D[cIdx];
     for (let i = 0; i < 42; i++) {
+      const rgIdx = idx % heroRings.length;
+      const rg = heroRings[rgIdx];
+      const hAng = (Math.floor(idx / heroRings.length) / 18) * Math.PI * 2;
+
       const subCenters = [
         { x: -0.43, y: 0.05 },
         { x: 0.43, y: 0.05 },
@@ -221,10 +266,9 @@ function createMorphParticles() {
       ];
       const sc = subCenters[cIdx];
       const subAng = (i / 42) * Math.PI * 2;
-      const isInner = i % 2 === 0;
-      const subRad = isInner ? 0.235 : 0.265;
-      const s0x = sc.x + Math.cos(subAng) * subRad;
-      const s0y = sc.y + Math.sin(subAng) * subRad;
+      const subRad = i % 2 === 0 ? 0.235 : 0.265;
+      const s1x = sc.x + Math.cos(subAng) * subRad;
+      const s1y = sc.y + Math.sin(subAng) * subRad;
 
       const slot = gridSlots[idx % gridSlots.length];
 
@@ -244,26 +288,29 @@ function createMorphParticles() {
       const barCenterX = groupLeft + mIdx * 0.115 + 0.04;
       const colOffset = stackRank % 2 === 0 ? -0.022 : 0.022;
       const rowFrac = Math.floor(stackRank / 2) / 6.5;
-      const s3x = barCenterX + colOffset;
-      const s3y = 0.44 - rowFrac * (barHeight * 0.88);
+      const s4x = barCenterX + colOffset;
+      const s4y = 0.44 - rowFrac * (barHeight * 0.88);
 
       particles.push({
         idx,
         cid: c.cid,
         color: c.color,
+        heroColor: rg.color,
         barColor: barColors[mIdx],
-        s0x,
-        s0y,
-        subAng,
-        subIdx: cIdx,
-        s1x: slot.gx,
-        s1y: slot.gy,
-        s1Dist: slot.dist,
+        hx: rg.x,
+        hr: rg.r,
+        hAng,
+        hSpd: rgIdx % 2 === 0 ? 0.55 : -0.48,
+        s1x,
+        s1y,
+        s2x: slot.gx,
+        s2y: slot.gy,
+        s2Dist: slot.dist,
         bx,
         by,
         bz,
-        s3x,
-        s3y,
+        s4x,
+        s4y,
         size: 1.9 + rand() * 1.9,
         phase: rand() * Math.PI * 2,
       });
@@ -271,7 +318,7 @@ function createMorphParticles() {
     }
   }
 
-  return { particles, centers3D };
+  return { particles, centers3D, heroRings };
 }
 
 const MORPH_DATA = createMorphParticles();
@@ -303,14 +350,12 @@ export default function LandingView({ onEnterApp, stats }) {
   const [activeScrubTick, setActiveScrubTick] = useState(0);
   const [hoveredModIdx, setHoveredModIdx] = useState(null);
 
-  const heroWrapRef = useRef(null);
-  const heroCanvasRef = useRef(null);
   const stageTrackRef = useRef(null);
   const stageCanvasRef = useRef(null);
+  const stageDialSvgRef = useRef(null);
   const outerRingGroupRef = useRef(null);
   const innerProgressArcRef = useRef(null);
   const sweepArcRef = useRef(null);
-  const stageDialRef = useRef(null);
   const stageTextRef = useRef(null);
   const stageCodeRef = useRef(null);
   const modulesRef = useRef(null);
@@ -322,13 +367,12 @@ export default function LandingView({ onEnterApp, stats }) {
   const smoothProgressRef = useRef(0);
   const stageIdxRef = useRef(0);
   const lastScrubTickRef = useRef(0);
-  const heroScrollRef = useRef(0);
   const hoveredModRef = useRef(null);
   const explodedRevealRef = useRef(0);
 
-  const heroEngineRef = useRef({
-    reveal: 0.12,
-    yaw: 0.62,
+  const dragRef = useRef({
+    reveal: 0.15,
+    yaw: 0.58,
     pitch: 0.22,
     dragging: false,
     lastX: 0,
@@ -346,163 +390,23 @@ export default function LandingView({ onEnterApp, stats }) {
   const activeChapter = STAGE_CHAPTERS[stageIdx] || STAGE_CHAPTERS[0];
 
   // =========================================================================
-  // 1. HERO ENTRANCE + GIANT 3D WIREFRAME ENGINE (SAMA SKALA & NYAMBUNG KE DIAL)
+  // 1. INITIAL ENTRY ANIMATION (ELASTIC REVEAL PADA LOAD PERTAMA)
   // =========================================================================
   useEffect(() => {
-    const cleanups = [];
-
-    if (heroWrapRef.current) {
-      const items = heroWrapRef.current.querySelectorAll(".hero-in");
-      const anim = anime({
-        targets: items,
-        translateY: [20, 0],
-        opacity: [0, 1],
-        delay: anime.stagger(65, { start: 40 }),
-        duration: 760,
-        easing: "easeOutExpo",
-      });
-      cleanups.push(() => anim.pause());
-    }
-
-    const engineEntry = anime({
-      targets: heroEngineRef.current,
-      reveal: [0.12, 1],
-      duration: 1350,
+    const entry = anime({
+      targets: dragRef.current,
+      reveal: [0.15, 1],
+      duration: 1300,
       easing: "easeOutElastic(1, .75)",
     });
-    cleanups.push(() => engineEntry.pause());
-
-    const canvas = heroCanvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext("2d");
-      let rafId;
-      let t = 0;
-
-      const drawHeroEngine = () => {
-        t += 0.011;
-        const st = heroEngineRef.current;
-        const hScroll = heroScrollRef.current;
-        if (!st.dragging) st.yaw += 0.0038;
-
-        const dpr = window.devicePixelRatio || 1;
-        const size = canvas.clientWidth || 500;
-        const h = canvas.clientHeight || 500;
-        if (canvas.width !== Math.round(size * dpr) || canvas.height !== Math.round(h * dpr)) {
-          canvas.width = Math.round(size * dpr);
-          canvas.height = Math.round(h * dpr);
-        }
-
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, size, h);
-
-        const cx = size / 2;
-        const cy = h / 2;
-        const baseR = Math.min(size, h) * 0.44;
-        const scale = baseR * 0.86 * st.reveal;
-
-        const alignT = smoothstep(hScroll);
-        const yaw = lerp(st.yaw, Math.PI / 2, alignT * 0.92);
-        const pitch = lerp(st.pitch + Math.sin(t * 0.55) * 0.04, 0, alignT * 0.92);
-
-        const glow = ctx.createRadialGradient(cx, cy, baseR * 0.1, cx, cy, baseR * 1.15);
-        glow.addColorStop(0, "rgba(159, 18, 57, 0.07)");
-        glow.addColorStop(0.6, "rgba(29, 78, 216, 0.03)");
-        glow.addColorStop(1, "rgba(250, 249, 246, 0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, size, h);
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, baseR * 1.03, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(28, 25, 23, ${0.06 + alignT * 0.06})`;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        const rings = [
-          { x: -1.18, r: 0.56, color: "rgba(217, 119, 6, 0.42)", accent: "#D97706", segs: 36 },
-          { x: -0.8, r: 0.75, color: "rgba(29, 78, 216, 0.40)", accent: "#1D4ED8", segs: 40 },
-          { x: -0.38, r: 0.91, color: "rgba(159, 18, 57, 0.45)", accent: "#9F1239", segs: 46 },
-          { x: 0.0, r: 1.0, color: "rgba(159, 18, 57, 0.65)", accent: "#9F1239", segs: 52 },
-          { x: 0.38, r: 0.91, color: "rgba(21, 128, 61, 0.45)", accent: "#15803D", segs: 46 },
-          { x: 0.8, r: 0.75, color: "rgba(21, 128, 61, 0.36)", accent: "#15803D", segs: 40 },
-          { x: 1.18, r: 0.56, color: "rgba(28, 25, 23, 0.28)", accent: "#1D4ED8", segs: 36 },
-        ];
-
-        for (let k = 0; k < 14; k++) {
-          const ang = (k / 14) * Math.PI * 2 + t * 0.36;
-          ctx.beginPath();
-          rings.forEach((rg, idx) => {
-            const rx = rg.x * (1 - alignT * 0.95);
-            const p = project3D(
-              rx,
-              Math.cos(ang) * rg.r,
-              Math.sin(ang) * rg.r,
-              yaw,
-              pitch,
-              cx,
-              cy,
-              scale
-            );
-            if (idx === 0) ctx.moveTo(p.sx, p.sy);
-            else ctx.lineTo(p.sx, p.sy);
-          });
-          ctx.strokeStyle = k % 3 === 0 ? "rgba(159, 18, 57, 0.20)" : "rgba(28, 25, 23, 0.09)";
-          ctx.lineWidth = k % 3 === 0 ? 1.15 : 0.75;
-          ctx.stroke();
-        }
-
-        rings.forEach((rg, rIdx) => {
-          const rx = rg.x * (1 - alignT * 0.95);
-          ctx.beginPath();
-          for (let s = 0; s <= rg.segs; s++) {
-            const ang = (s / rg.segs) * Math.PI * 2 + t * (rIdx % 2 === 0 ? 0.4 : -0.35);
-            const p = project3D(rx, Math.cos(ang) * rg.r, Math.sin(ang) * rg.r, yaw, pitch, cx, cy, scale);
-            if (s === 0) ctx.moveTo(p.sx, p.sy);
-            else ctx.lineTo(p.sx, p.sy);
-          }
-          ctx.strokeStyle = rg.color;
-          ctx.lineWidth = rIdx === 3 ? 2.1 : 1.2;
-          ctx.stroke();
-
-          for (let d = 0; d < 6; d++) {
-            const ang = (d / 6) * Math.PI * 2 + t * (rIdx % 2 === 0 ? 0.9 : -0.75);
-            const p = project3D(rx, Math.cos(ang) * rg.r, Math.sin(ang) * rg.r, yaw, pitch, cx, cy, scale);
-            ctx.beginPath();
-            ctx.arc(p.sx, p.sy, Math.max(1.8, 2.6 * p.persp), 0, Math.PI * 2);
-            ctx.fillStyle = rg.accent;
-            ctx.globalAlpha = Math.max(0.28, Math.min(0.95, 0.6 + p.depth * 0.25));
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1;
-        });
-
-        const pL = project3D(-1.38 * (1 - alignT * 0.9), 0, 0, yaw, pitch, cx, cy, scale);
-        const pR = project3D(1.38 * (1 - alignT * 0.9), 0, 0, yaw, pitch, cx, cy, scale);
-        ctx.beginPath();
-        ctx.moveTo(pL.sx, pL.sy);
-        ctx.lineTo(pR.sx, pR.sy);
-        ctx.strokeStyle = "rgba(159, 18, 57, 0.35)";
-        ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        rafId = requestAnimationFrame(drawHeroEngine);
-      };
-
-      rafId = requestAnimationFrame(drawHeroEngine);
-      cleanups.push(() => cancelAnimationFrame(rafId));
-    }
-
-    return () => cleanups.forEach((fn) => fn());
+    return () => entry.pause();
   }, []);
 
   // =========================================================================
-  // 2. SCROLL ENGINE: TANGKAP TARGET PROGRES TANPA MEMBUAT REACT LAG
+  // 2. SCROLL ENGINE: SATU TRACK TERPADU (HERO + 4 BAB DIAL) + NAVIGASI AKTIF
   // =========================================================================
   useEffect(() => {
     const handleScroll = () => {
-      heroScrollRef.current = clamp01(window.scrollY / Math.max(1, window.innerHeight * 0.85));
-
       if (stageTrackRef.current) {
         const rect = stageTrackRef.current.getBoundingClientRect();
         const totalScrollable = Math.max(1, rect.height - window.innerHeight);
@@ -526,19 +430,19 @@ export default function LandingView({ onEnterApp, stats }) {
         }
       }
 
-      if (window.scrollY < 120) {
+      const modEl = modulesRef.current;
+      const startEl = startRef.current;
+      const triggerY = window.innerHeight * 0.4;
+
+      if (startEl && startEl.getBoundingClientRect().top <= triggerY) {
+        setActiveNav("sec-start");
+      } else if (modEl && modEl.getBoundingClientRect().top <= triggerY) {
+        setActiveNav("sec-modules");
+      } else if (targetProgressRef.current >= 0.18) {
+        setActiveNav("sec-stage");
+      } else {
         setActiveNav("sec-hero");
-        return;
       }
-      const triggerY = window.innerHeight * 0.38;
-      let current = "sec-hero";
-      for (const item of NAV_ITEMS) {
-        const el = document.getElementById(item.id);
-        if (el && el.getBoundingClientRect().top <= triggerY) {
-          current = item.id;
-        }
-      }
-      setActiveNav(current);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -547,7 +451,7 @@ export default function LandingView({ onEnterApp, stats }) {
   }, []);
 
   // =========================================================================
-  // 3. ANIME.JS TRANSITION SAAT BERPINDAH BAB DI STICKY STAGE
+  // 3. ANIME.JS TRANSITION SAAT BERPINDAH FASE (00 HERO -> 01 -> 02 -> 03 -> 04)
   // =========================================================================
   useEffect(() => {
     if (stageTextRef.current) {
@@ -557,8 +461,8 @@ export default function LandingView({ onEnterApp, stats }) {
         targets: items,
         translateY: [16, 0],
         opacity: [0, 1],
-        delay: anime.stagger(50),
-        duration: 520,
+        delay: anime.stagger(48),
+        duration: 500,
         easing: "easeOutExpo",
       });
     }
@@ -569,19 +473,19 @@ export default function LandingView({ onEnterApp, stats }) {
         targets: stageCodeRef.current,
         translateY: [10, 0],
         opacity: [0.35, 1],
-        duration: 440,
+        duration: 420,
         easing: "easeOutExpo",
       });
     }
 
-    if (stageDialRef.current) {
-      const ticks = stageDialRef.current.querySelectorAll(".k-tick");
+    if (stageDialSvgRef.current && stageIdx > 0) {
+      const ticks = stageDialSvgRef.current.querySelectorAll(".k-tick");
       anime.remove(ticks);
       anime({
         targets: ticks,
         opacity: [
           { value: 0.95, duration: 140, easing: "easeOutQuad" },
-          { value: 0.34, duration: 420, easing: "easeOutSine" },
+          { value: 0.34, duration: 400, easing: "easeOutSine" },
         ],
         delay: anime.stagger(4),
       });
@@ -589,7 +493,7 @@ export default function LandingView({ onEnterApp, stats }) {
   }, [stageIdx]);
 
   // =========================================================================
-  // 4. CONTINUOUS 60FPS MORPHING ENGINE (SILKY LERP DI SETIAP PIXEL SCROLL)
+  // 4. SINGLE UNIFIED 60FPS MORPHING ENGINE (5 FASE MENYATU TANPA TERPISAH!)
   // =========================================================================
   useEffect(() => {
     const canvas = stageCanvasRef.current;
@@ -600,35 +504,42 @@ export default function LandingView({ onEnterApp, stats }) {
 
     const innerCirc = 2 * Math.PI * 196;
 
-    const renderMorphStage = () => {
-      t += 0.016;
+    const renderUnifiedStage = () => {
+      t += 0.015;
+      const st = dragRef.current;
+      if (!st.dragging) st.yaw += 0.0036;
 
       const targetP = targetProgressRef.current;
-      smoothProgressRef.current += (targetP - smoothProgressRef.current) * 0.095;
+      smoothProgressRef.current += (targetP - smoothProgressRef.current) * 0.09;
       const p = smoothProgressRef.current;
-      const u = p * 3;
+      const u = p * 4; // 0.00 .. 4.00 kontinu
 
+      const dialReveal = smoothstep((u - 0.08) / 0.82);
+      if (stageDialSvgRef.current) {
+        stageDialSvgRef.current.style.opacity = String((0.1 + 0.9 * dialReveal).toFixed(3));
+        stageDialSvgRef.current.style.transform = `scale(${(0.93 + 0.07 * dialReveal).toFixed(4)})`;
+      }
       if (outerRingGroupRef.current) {
         outerRingGroupRef.current.setAttribute(
           "transform",
-          `rotate(${(p * 300 + t * 4).toFixed(2)} 250 250)`
+          `rotate(${(p * 340 + t * 4).toFixed(2)} 250 250)`
         );
       }
       if (sweepArcRef.current) {
         sweepArcRef.current.setAttribute(
           "transform",
-          `rotate(${(p * 720 - t * 28).toFixed(2)} 250 250)`
+          `rotate(${(p * 780 - t * 28).toFixed(2)} 250 250)`
         );
       }
       if (innerProgressArcRef.current) {
         innerProgressArcRef.current.setAttribute(
           "stroke-dashoffset",
-          String((innerCirc * (1 - Math.max(0.05, p))).toFixed(2))
+          String((innerCirc * (1 - Math.max(0.04, p))).toFixed(2))
         );
       }
 
       const dpr = window.devicePixelRatio || 1;
-      const size = canvas.clientWidth || 460;
+      const size = canvas.clientWidth || 500;
       if (canvas.width !== Math.round(size * dpr) || canvas.height !== Math.round(size * dpr)) {
         canvas.width = Math.round(size * dpr);
         canvas.height = Math.round(size * dpr);
@@ -639,44 +550,139 @@ export default function LandingView({ onEnterApp, stats }) {
 
       const cx = size / 2;
       const cy = size / 2;
-      const R = size * 0.46;
+      const R = size * 0.44 * st.reveal;
 
-      const wClock = 1 - smoothstep(u / 0.85);
-      const wGrid = smoothstep((u - 0.2) / 0.65) * (1 - smoothstep((u - 1.2) / 0.65));
-      const wSphere = smoothstep((u - 1.15) / 0.7) * (1 - smoothstep((u - 2.15) / 0.65));
-      const wBars = smoothstep((u - 2.15) / 0.7);
+      const wHero = 1 - smoothstep(u / 0.9);
+      const wClock = smoothstep((u - 0.2) / 0.72) * (1 - smoothstep((u - 1.15) / 0.7));
+      const wGrid = smoothstep((u - 1.2) / 0.65) * (1 - smoothstep((u - 2.2) / 0.65));
+      const wSphere = smoothstep((u - 2.15) / 0.7) * (1 - smoothstep((u - 3.15) / 0.65));
+      const wBars = smoothstep((u - 3.15) / 0.7);
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, 0, Math.PI * 2);
-      ctx.clip();
+      if (dialReveal > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = dialReveal;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 0.87, 0, Math.PI * 2);
+        const bgGrad = ctx.createRadialGradient(
+          cx - R * 0.22,
+          cy - R * 0.22,
+          R * 0.08,
+          cx,
+          cy,
+          R * 0.87
+        );
+        bgGrad.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+        bgGrad.addColorStop(1, "rgba(247, 245, 240, 0.88)");
+        ctx.fillStyle = bgGrad;
+        ctx.fill();
 
-      const bgGrad = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.08, cx, cy, R);
-      bgGrad.addColorStop(0, "rgba(255, 255, 255, 0.96)");
-      bgGrad.addColorStop(1, "rgba(247, 245, 240, 0.88)");
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, size, size);
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 0.79, Math.PI * 1.08, Math.PI * 1.42);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+        ctx.lineWidth = R * 0.048;
+        ctx.lineCap = "round";
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.15);
+        glow.addColorStop(0, "rgba(159, 18, 57, 0.07)");
+        glow.addColorStop(0.6, "rgba(29, 78, 216, 0.03)");
+        glow.addColorStop(1, "rgba(250, 249, 246, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, size, size);
+      }
 
-      ctx.beginPath();
-      ctx.arc(cx, cy, R * 0.91, Math.PI * 1.08, Math.PI * 1.42);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
-      ctx.lineWidth = R * 0.055;
-      ctx.lineCap = "round";
-      ctx.stroke();
+      // LAYER 0: HERO 3D COAXIAL WIREFRAME ENGINE (MELIPAT MULUS KE DIAL)
+      const alignT = smoothstep(u);
+      const heroYaw = lerp(st.yaw, Math.PI / 2, alignT * 0.92);
+      const heroPitch = lerp(st.pitch + Math.sin(t * 0.55) * 0.04, 0, alignT * 0.92);
+      const heroScale = R * 0.9;
 
-      // LAYER A: KRONOGRAF
+      if (wHero > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = wHero;
+        const hRings = MORPH_DATA.heroRings;
+
+        for (let k = 0; k < 14; k++) {
+          const ang = (k / 14) * Math.PI * 2 + t * 0.36;
+          ctx.beginPath();
+          hRings.forEach((rg, idx) => {
+            const rx = rg.x * (1 - alignT * 0.95);
+            const pt = project3D(
+              rx,
+              Math.cos(ang) * rg.r,
+              Math.sin(ang) * rg.r,
+              heroYaw,
+              heroPitch,
+              cx,
+              cy,
+              heroScale
+            );
+            if (idx === 0) ctx.moveTo(pt.sx, pt.sy);
+            else ctx.lineTo(pt.sx, pt.sy);
+          });
+          ctx.strokeStyle = k % 3 === 0 ? "rgba(159, 18, 57, 0.22)" : "rgba(28, 25, 23, 0.09)";
+          ctx.lineWidth = k % 3 === 0 ? 1.15 : 0.75;
+          ctx.stroke();
+        }
+
+        hRings.forEach((rg, rIdx) => {
+          const rx = rg.x * (1 - alignT * 0.95);
+          ctx.beginPath();
+          for (let s = 0; s <= 44; s++) {
+            const ang = (s / 44) * Math.PI * 2 + t * (rIdx % 2 === 0 ? 0.38 : -0.34);
+            const pt = project3D(
+              rx,
+              Math.cos(ang) * rg.r,
+              Math.sin(ang) * rg.r,
+              heroYaw,
+              heroPitch,
+              cx,
+              cy,
+              heroScale
+            );
+            if (s === 0) ctx.moveTo(pt.sx, pt.sy);
+            else ctx.lineTo(pt.sx, pt.sy);
+          }
+          ctx.strokeStyle = rg.color;
+          ctx.globalAlpha = wHero * (rIdx === 3 ? 0.65 : 0.36);
+          ctx.lineWidth = rIdx === 3 ? 2.1 : 1.2;
+          ctx.stroke();
+        });
+
+        const pL = project3D(-1.32 * (1 - alignT * 0.92), 0, 0, heroYaw, heroPitch, cx, cy, heroScale);
+        const pR = project3D(1.32 * (1 - alignT * 0.92), 0, 0, heroYaw, heroPitch, cx, cy, heroScale);
+        ctx.beginPath();
+        ctx.moveTo(pL.sx, pL.sy);
+        ctx.lineTo(pR.sx, pR.sy);
+        ctx.strokeStyle = "rgba(159, 18, 57, 0.36)";
+        ctx.globalAlpha = wHero;
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      const innerR = R * 0.85;
+
+      // LAYER 1: KRONOGRAF
       if (wClock > 0.01) {
         ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+        ctx.clip();
         ctx.globalAlpha = wClock;
-        const scClock = 0.88 + 0.12 * wClock;
+        const scClock = 0.85 + 0.15 * wClock;
+
         const subDials = [
-          { x: cx - R * 0.43 * scClock, y: cy + R * 0.05 * scClock, color: "#9F1239", spd: 1.1 },
-          { x: cx + R * 0.43 * scClock, y: cy + R * 0.05 * scClock, color: "#1D4ED8", spd: -0.95 },
-          { x: cx, y: cy + R * 0.47 * scClock, color: "#15803D", spd: 1.35 },
+          { x: cx - innerR * 0.43 * scClock, y: cy + innerR * 0.05 * scClock, color: "#9F1239", spd: 1.1 },
+          { x: cx + innerR * 0.43 * scClock, y: cy + innerR * 0.05 * scClock, color: "#1D4ED8", spd: -0.95 },
+          { x: cx, y: cy + innerR * 0.47 * scClock, color: "#15803D", spd: 1.35 },
         ];
 
         for (const sd of subDials) {
-          const sr = R * 0.24 * scClock;
+          const sr = innerR * 0.24 * scClock;
           ctx.beginPath();
           ctx.arc(sd.x, sd.y, sr, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(28, 25, 23, 0.13)";
@@ -714,7 +720,7 @@ export default function LandingView({ onEnterApp, stats }) {
 
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(mainA3) * (R * 0.48 * scClock), cy + Math.sin(mainA3) * (R * 0.48 * scClock));
+        ctx.lineTo(cx + Math.cos(mainA3) * (innerR * 0.48 * scClock), cy + Math.sin(mainA3) * (innerR * 0.48 * scClock));
         ctx.strokeStyle = "rgba(28, 25, 23, 0.35)";
         ctx.lineWidth = 4;
         ctx.lineCap = "round";
@@ -722,14 +728,14 @@ export default function LandingView({ onEnterApp, stats }) {
 
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(mainA2) * (R * 0.64 * scClock), cy + Math.sin(mainA2) * (R * 0.64 * scClock));
+        ctx.lineTo(cx + Math.cos(mainA2) * (innerR * 0.64 * scClock), cy + Math.sin(mainA2) * (innerR * 0.64 * scClock));
         ctx.strokeStyle = "#1C1917";
         ctx.lineWidth = 3.2;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(mainA1) * (R * 0.86 * scClock), cy + Math.sin(mainA1) * (R * 0.86 * scClock));
+        ctx.lineTo(cx + Math.cos(mainA1) * (innerR * 0.86 * scClock), cy + Math.sin(mainA1) * (innerR * 0.86 * scClock));
         ctx.strokeStyle = "#B45309";
         ctx.lineWidth = 2.1;
         ctx.stroke();
@@ -741,22 +747,26 @@ export default function LandingView({ onEnterApp, stats }) {
         ctx.restore();
       }
 
-      // LAYER B: WIREFRAME 3D SPHERE
-      const yaw = t * 0.48 + p * Math.PI * 4.2;
-      const pitch = 0.26 + Math.sin(t * 0.65) * 0.12 + (u - 2) * 0.15;
-      const rad3D = R * 0.82;
+      // LAYER 3: WIREFRAME 3D SPHERE
+      const sphereYaw = st.yaw * 0.7 + p * Math.PI * 4;
+      const spherePitch = st.pitch + Math.sin(t * 0.65) * 0.1 + (u - 3) * 0.14;
+      const rad3D = innerR * 0.82;
 
       if (wSphere > 0.01) {
         ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+        ctx.clip();
         ctx.globalAlpha = wSphere;
         ctx.lineWidth = 0.95;
+
         for (const lat of [-0.72, -0.36, 0, 0.36, 0.72]) {
           const rL = Math.cos(lat);
           const yL = Math.sin(lat);
           ctx.beginPath();
           for (let s = 0; s <= 54; s++) {
             const lon = (s / 54) * Math.PI * 2;
-            const pt = project3D(rL * Math.cos(lon), yL, rL * Math.sin(lon), yaw, pitch, cx, cy, rad3D);
+            const pt = project3D(rL * Math.cos(lon), yL, rL * Math.sin(lon), sphereYaw, spherePitch, cx, cy, rad3D);
             if (s === 0) ctx.moveTo(pt.sx, pt.sy);
             else ctx.lineTo(pt.sx, pt.sy);
           }
@@ -773,8 +783,8 @@ export default function LandingView({ onEnterApp, stats }) {
               Math.cos(lat) * Math.cos(lon),
               Math.sin(lat),
               Math.cos(lat) * Math.sin(lon),
-              yaw,
-              pitch,
+              sphereYaw,
+              spherePitch,
               cx,
               cy,
               rad3D
@@ -788,11 +798,14 @@ export default function LandingView({ onEnterApp, stats }) {
         ctx.restore();
       }
 
-      // LAYER C: METRIC BARS BACKDROP
+      // LAYER 4: METRIC BARS BACKDROP
       if (wBars > 0.01) {
         ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+        ctx.clip();
         ctx.globalAlpha = wBars;
-        const box = R * 1.24;
+        const box = innerR * 1.24;
         const x0 = cx - box / 2;
         const y0 = cy - box / 2;
 
@@ -842,58 +855,85 @@ export default function LandingView({ onEnterApp, stats }) {
         ctx.restore();
       }
 
-      // LAYER D: 126 PARTIKEL PERSISTEN YANG BERTRANSFORMASI HALUS
+      // 126 PARTIKEL PERSISTEN (HERO -> 01 -> 02 -> 03 -> 04)
       const drawList = MORPH_DATA.particles.map((pt) => {
-        const p0x = cx + pt.s0x * R;
-        const p0y = cy + pt.s0y * R;
+        const hAng = pt.hAng + t * pt.hSpd;
+        const hProj = project3D(
+          pt.hx * (1 - alignT * 0.95),
+          Math.cos(hAng) * pt.hr,
+          Math.sin(hAng) * pt.hr,
+          heroYaw,
+          heroPitch,
+          cx,
+          cy,
+          heroScale
+        );
+        const p0x = hProj.sx;
+        const p0y = hProj.sy;
 
-        const wave1 = Math.sin(pt.s1Dist * 0.85 - t * 2.5 + p * 14);
-        const p1x = cx + pt.s1x * R;
-        const p1y = cy + pt.s1y * R;
+        const p1x = cx + pt.s1x * innerR;
+        const p1y = cy + pt.s1y * innerR;
 
-        const proj = project3D(pt.bx, pt.by, pt.bz, yaw, pitch, cx, cy, rad3D);
-        const p2x = proj.sx;
-        const p2y = proj.sy;
+        const wave2 = Math.sin(pt.s2Dist * 0.85 - t * 2.5 + p * 16);
+        const p2x = cx + pt.s2x * innerR;
+        const p2y = cy + pt.s2y * innerR;
 
-        const p3x = cx + pt.s3x * R;
-        const p3y = cy + pt.s3y * R;
+        const sProj = project3D(pt.bx, pt.by, pt.bz, sphereYaw, spherePitch, cx, cy, rad3D);
+        const p3x = sProj.sx;
+        const p3y = sProj.sy;
 
-        let x, y, rDot, alpha, fill;
+        const p4x = cx + pt.s4x * innerR;
+        const p4y = cy + pt.s4y * innerR;
+
+        let x, y, rDot, alpha, fill, depth;
 
         if (u <= 1) {
           const m = smoothstep(u);
-          const swirl = Math.sin(m * Math.PI) * 18 * Math.sin(pt.phase + t);
-          x = lerp(p0x, p1x, m) + swirl * 0.4;
-          y = lerp(p0y, p1y, m) + swirl * 0.4;
-          rDot = lerp(1.6, Math.max(1.8, 3.6 + wave1 * 1.6), m);
-          alpha = lerp(0.5, 0.42 + (wave1 + 1) * 0.28, m);
-          fill = pt.color;
+          x = lerp(p0x, p1x, m);
+          y = lerp(p0y, p1y, m);
+          const rHero = Math.max(1.5, 2.2 * hProj.persp);
+          rDot = lerp(rHero, 1.7, m);
+          const aHero = Math.max(0.25, Math.min(0.92, 0.55 + hProj.depth * 0.25));
+          alpha = lerp(aHero, 0.52, m);
+          fill = m < 0.45 ? pt.heroColor : pt.color;
+          depth = hProj.depth;
         } else if (u <= 2) {
           const m = smoothstep(u - 1);
-          x = lerp(p1x, p2x, m);
-          y = lerp(p1y, p2y, m);
-          const rGrid = Math.max(1.8, 3.6 + wave1 * 1.6);
-          const rSphere = Math.max(1.6, pt.size * proj.persp * 1.15);
-          rDot = lerp(rGrid, rSphere, m);
-          const aGrid = 0.42 + (wave1 + 1) * 0.28;
-          const aSphere = Math.max(0.28, Math.min(0.95, 0.6 + proj.depth * 0.3));
-          alpha = lerp(aGrid, aSphere, m);
+          const swirl = Math.sin(m * Math.PI) * 16 * Math.sin(pt.phase + t);
+          x = lerp(p1x, p2x, m) + swirl * 0.4;
+          y = lerp(p1y, p2y, m) + swirl * 0.4;
+          rDot = lerp(1.7, Math.max(1.8, 3.6 + wave2 * 1.6), m);
+          alpha = lerp(0.52, 0.42 + (wave2 + 1) * 0.28, m);
           fill = pt.color;
-        } else {
+          depth = 0;
+        } else if (u <= 3) {
           const m = smoothstep(u - 2);
           x = lerp(p2x, p3x, m);
           y = lerp(p2y, p3y, m);
-          const rSphere = Math.max(1.6, pt.size * proj.persp * 1.15);
+          const rGrid = Math.max(1.8, 3.6 + wave2 * 1.6);
+          const rSphere = Math.max(1.6, pt.size * sProj.persp * 1.15);
+          rDot = lerp(rGrid, rSphere, m);
+          const aGrid = 0.42 + (wave2 + 1) * 0.28;
+          const aSphere = Math.max(0.28, Math.min(0.95, 0.6 + sProj.depth * 0.3));
+          alpha = lerp(aGrid, aSphere, m);
+          fill = pt.color;
+          depth = sProj.depth;
+        } else {
+          const m = smoothstep(u - 3);
+          x = lerp(p3x, p4x, m);
+          y = lerp(p3y, p4y, m);
+          const rSphere = Math.max(1.6, pt.size * sProj.persp * 1.15);
           rDot = lerp(rSphere, 3.4, m);
-          const aSphere = Math.max(0.28, Math.min(0.95, 0.6 + proj.depth * 0.3));
+          const aSphere = Math.max(0.28, Math.min(0.95, 0.6 + sProj.depth * 0.3));
           alpha = lerp(aSphere, 0.9, m);
           fill = m > 0.5 ? pt.barColor : pt.color;
+          depth = sProj.depth;
         }
 
-        return { x, y, rDot, alpha, fill, depth: proj.depth };
+        return { x, y, rDot, alpha, fill, depth };
       });
 
-      if (wSphere > 0.1) {
+      if (wHero > 0.1 || wSphere > 0.1) {
         drawList.sort((a, b) => a.depth - b.depth);
       }
 
@@ -910,7 +950,7 @@ export default function LandingView({ onEnterApp, stats }) {
         ctx.save();
         ctx.globalAlpha = wSphere;
         const cPts = MORPH_DATA.centers3D.map((c) =>
-          project3D(c.cx, c.cy, c.cz, yaw, pitch, cx, cy, rad3D)
+          project3D(c.cx, c.cy, c.cz, sphereYaw, spherePitch, cx, cy, rad3D)
         );
         ctx.beginPath();
         ctx.moveTo(cPts[0].sx, cPts[0].sy);
@@ -941,18 +981,17 @@ export default function LandingView({ onEnterApp, stats }) {
         ctx.save();
         ctx.globalAlpha = wGrid * 0.25;
         ctx.beginPath();
-        ctx.arc(cx, cy, R * (0.3 + ((t * 0.25) % 0.65)), 0, Math.PI * 2);
+        ctx.arc(cx, cy, innerR * (0.3 + ((t * 0.25) % 0.65)), 0, Math.PI * 2);
         ctx.strokeStyle = "#1D4ED8";
         ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.restore();
       }
 
-      ctx.restore();
-      rafId = requestAnimationFrame(renderMorphStage);
+      rafId = requestAnimationFrame(renderUnifiedStage);
     };
 
-    rafId = requestAnimationFrame(renderMorphStage);
+    rafId = requestAnimationFrame(renderUnifiedStage);
     return () => cancelAnimationFrame(rafId);
   }, []);
 
@@ -1087,7 +1126,7 @@ export default function LandingView({ onEnterApp, stats }) {
   }, []);
 
   // =========================================================================
-  // 6. SECTION 4: CLOSING CONVERGENCE ORBITAL CANVAS (PENUTUP NARASI 3D)
+  // 6. SECTION 4: CLOSING CONVERGENCE ORBITAL CANVAS
   // =========================================================================
   useEffect(() => {
     const canvas = closingCanvasRef.current;
@@ -1216,13 +1255,25 @@ export default function LandingView({ onEnterApp, stats }) {
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
 
-  const onHeroDown = (e) => {
-    heroEngineRef.current.dragging = true;
-    heroEngineRef.current.lastX = e.clientX;
-    heroEngineRef.current.lastY = e.clientY;
+  const handleNavClick = (e, id) => {
+    e.preventDefault();
+    if (id === "sec-hero") {
+      scrollToStageChapter(0);
+    } else if (id === "sec-stage") {
+      scrollToStageChapter(1);
+    } else {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }
   };
-  const onHeroMove = (e) => {
-    const st = heroEngineRef.current;
+
+  const onStageDown = (e) => {
+    dragRef.current.dragging = true;
+    dragRef.current.lastX = e.clientX;
+    dragRef.current.lastY = e.clientY;
+  };
+  const onStageMove = (e) => {
+    const st = dragRef.current;
     if (!st.dragging) return;
     const dx = e.clientX - st.lastX;
     const dy = e.clientY - st.lastY;
@@ -1231,8 +1282,8 @@ export default function LandingView({ onEnterApp, stats }) {
     st.yaw += dx * 0.008;
     st.pitch = Math.max(-0.9, Math.min(0.9, st.pitch + dy * 0.008));
   };
-  const onHeroUp = () => {
-    heroEngineRef.current.dragging = false;
+  const onStageUp = () => {
+    dragRef.current.dragging = false;
   };
 
   const innerCirc = 2 * Math.PI * 196;
@@ -1259,6 +1310,7 @@ export default function LandingView({ onEnterApp, stats }) {
               <a
                 key={item.id}
                 href={`#${item.id}`}
+                onClick={(e) => handleNavClick(e, item.id)}
                 className={`transition ${
                   activeNav === item.id
                     ? "text-[#9F1239] font-bold"
@@ -1283,103 +1335,12 @@ export default function LandingView({ onEnterApp, stats }) {
 
       <main className="pt-[60px]">
         {/* =================================================================== */}
-        {/* SECTION 1: HERO DENGAN GRID & SKALA IDENTIK DENGAN STAGE DI BAWAHNYA*/}
-        {/* Kiri-Atas (3 col) | Tengah Giant 3D Engine 76vh (6 col) | Kanan (3) */}
+        {/* UNIFIED STICKY STAGE: HERO (00) + 4 BAB KINETIC DIAL (01 - 04)      */}
         {/* =================================================================== */}
         <section
           id="sec-hero"
-          ref={heroWrapRef}
-          className="min-h-[calc(100vh-60px)] w-full max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 flex items-center"
-        >
-          <div className="w-full py-6 lg:py-10 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-center">
-            {/* KIRI-ATAS: Selaras persis dengan kolom kiri pada Section 2 */}
-            <div className="lg:col-span-3 lg:self-start lg:pt-[7vh] space-y-4 max-w-[330px]">
-              <p className="hero-in opacity-0 font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#9F1239]">
-                STKI • KELOMPOK 8 UNESA
-              </p>
-
-              <h1 className="hero-in opacity-0 text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-[1.08] text-[#1C1917]">
-                Komparasi{" "}
-                <span className="block text-[#9F1239] mt-0.5">TF-IDF vs BM25</span>
-              </h1>
-
-              <p className="hero-in opacity-0 text-[13.5px] sm:text-[14.5px] text-[#57534E] leading-[1.62]">
-                Uji akurasi temu kembali pada <b className="text-[#1C1917]">{totalCustomers} profil pelanggan</b>{" "}
-                berbasis K-Means, atur normalisasi <i>b</i> secara real-time, dan audit setiap bobot token.
-              </p>
-
-              <div className="hero-in opacity-0 w-full max-w-[230px] h-px bg-stone-300/90" />
-
-              <div className="hero-in opacity-0 flex flex-col sm:flex-row lg:flex-col gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onEnterApp("search")}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-xs sm:text-sm font-bold transition shadow-sm"
-                >
-                  Mulai Eksplorasi Ranking
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <a
-                  href="#sec-stage"
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-stone-200 hover:border-stone-300 text-stone-700 hover:text-[#1C1917] text-xs sm:text-sm font-semibold transition shadow-sm"
-                >
-                  Gulir Transformasi 3D
-                  <ArrowDown className="w-4 h-4" />
-                </a>
-              </div>
-            </div>
-
-            {/* TENGAH: GIANT 3D COAXIAL WIREFRAME ENGINE (UKURAN IDENTIK 76vh DENGAN DIAL) */}
-            <div className="lg:col-span-6 flex items-center justify-center hero-in opacity-0">
-              <div
-                className="relative flex items-center justify-center"
-                style={{
-                  width: "clamp(290px, min(76vh, 46vw), 580px)",
-                  height: "clamp(290px, min(76vh, 46vw), 580px)",
-                }}
-              >
-                <canvas
-                  ref={heroCanvasRef}
-                  onPointerDown={onHeroDown}
-                  onPointerMove={onHeroMove}
-                  onPointerUp={onHeroUp}
-                  onPointerLeave={onHeroUp}
-                  className="w-full h-full block cursor-grab active:cursor-grabbing touch-none"
-                />
-                <span className="pointer-events-none absolute bottom-2 font-mono text-[10.5px] text-stone-400 tracking-wider">
-                  • SERET 360° • GULIR UNTUK MEMBUKA DIAL
-                </span>
-              </div>
-            </div>
-
-            {/* KANAN-BAWAH: Kartu Kode & Ringkasan Korpus (Selaras dengan Kolom Kanan Stage) */}
-            <div className="lg:col-span-3 lg:self-end lg:pb-[7vh] space-y-2.5 max-w-[300px] lg:ml-auto w-full hero-in opacity-0">
-              <div className="rounded-xl bg-white/95 border border-stone-200/90 px-4 py-3.5 shadow-sm font-mono text-[11.5px] leading-[1.65]">
-                <div className="text-stone-400">// Arsitektur Sistem IR</div>
-                <div className="text-[#9F1239] font-semibold">initRetrievalEngine({"{"}</div>
-                <div className="text-[#1C1917]">  korpus: &apos;3.291 profil&apos;,</div>
-                <div className="text-[#1D4ED8]">  transaksi: 10000,</div>
-                <div className="text-[#15803D] font-semibold">  klaster: &apos;3 K-Means&apos;,</div>
-                <div className="text-[#9F1239] font-semibold">{"}"})</div>
-              </div>
-
-              <div className="rounded-xl bg-white/95 border border-stone-200/90 px-3.5 py-2.5 shadow-sm flex items-center justify-between text-[11px] font-mono text-[#57534E]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#15803D]" /> Live PostgreSQL
-                </span>
-                <span className="text-[#9F1239] font-bold">KaTeX Ready</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* =================================================================== */}
-        {/* SECTION 2: STICKY SCROLL-DRIVEN KINETIC DIAL STAGE                  */}
-        {/* =================================================================== */}
-        <section
-          id="sec-stage"
           ref={stageTrackRef}
-          className="relative h-[440vh] border-t border-stone-200/80"
+          className="relative h-[520vh]"
         >
           <div className="sticky top-[60px] h-[calc(100vh-60px)] w-full max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 flex items-center">
             <div className="w-full h-full py-6 lg:py-10 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
@@ -1392,33 +1353,71 @@ export default function LandingView({ onEnterApp, stats }) {
                   className="st-in inline-block font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]"
                   style={{ color: activeChapter.accent }}
                 >
-                  BAB {activeChapter.num} / 04
+                  {activeChapter.eyebrow}
                 </span>
 
-                <h2 className="st-in text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-[1.08]">
-                  <span style={{ color: activeChapter.accent }}>{activeChapter.titleTop}</span>
-                  <span className="block text-[#1C1917] mt-0.5">{activeChapter.titleBottom}</span>
-                </h2>
+                {activeChapter.isHero ? (
+                  <h1 className="st-in text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-[1.08] text-[#1C1917]">
+                    {activeChapter.titleTop}
+                    <span className="block text-[#9F1239] mt-0.5">
+                      {activeChapter.titleBottom}
+                    </span>
+                  </h1>
+                ) : (
+                  <h2 className="st-in text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-[1.08]">
+                    <span style={{ color: activeChapter.accent }}>{activeChapter.titleTop}</span>
+                    <span className="block text-[#1C1917] mt-0.5">{activeChapter.titleBottom}</span>
+                  </h2>
+                )}
 
                 <p className="st-in text-[13.5px] sm:text-[14.5px] text-[#57534E] leading-[1.6]">
-                  {activeChapter.desc}
+                  {activeChapter.isHero ? (
+                    <>
+                      Uji akurasi temu kembali pada{" "}
+                      <b className="text-[#1C1917]">{totalCustomers} profil pelanggan</b> berbasis
+                      K-Means, atur normalisasi <i>b</i> secara real-time, dan audit setiap bobot token.
+                    </>
+                  ) : (
+                    activeChapter.desc
+                  )}
                 </p>
 
                 <div className="st-in w-full max-w-[230px] h-px bg-stone-300/90" />
 
-                <ul className="st-in space-y-1.5 font-mono text-[11px] tracking-[0.03em] text-[#57534E]">
-                  {activeChapter.bullets.map((bText) => (
-                    <li key={bText} className="flex items-start gap-2">
-                      <span style={{ color: activeChapter.accent }} className="font-bold leading-4">
-                        →
-                      </span>
-                      <span className="leading-4">{bText}</span>
-                    </li>
-                  ))}
-                </ul>
+                {activeChapter.isHero ? (
+                  <div className="st-in flex flex-col sm:flex-row lg:flex-col gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onEnterApp("search")}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-xs sm:text-sm font-bold transition shadow-sm"
+                    >
+                      Mulai Eksplorasi Ranking
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToStageChapter(1)}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-stone-200 hover:border-stone-300 text-stone-700 hover:text-[#1C1917] text-xs sm:text-sm font-semibold transition shadow-sm"
+                    >
+                      Gulir Transformasi 3D
+                      <ArrowDown className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="st-in space-y-1.5 font-mono text-[11px] tracking-[0.03em] text-[#57534E]">
+                    {activeChapter.bullets.map((bText) => (
+                      <li key={bText} className="flex items-start gap-2">
+                        <span style={{ color: activeChapter.accent }} className="font-bold leading-4">
+                          →
+                        </span>
+                        <span className="leading-4">{bText}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
-              {/* TENGAH: GIANT PERSISTENT KINETIC DIAL */}
+              {/* TENGAH: SATU OBJEK PERSISTEN 76vh (HERO 3D -> DIAL -> DOT -> 3D KMEANS -> BARS) */}
               <div className="lg:col-span-6 flex items-center justify-center">
                 <div
                   className="relative flex items-center justify-center"
@@ -1428,8 +1427,9 @@ export default function LandingView({ onEnterApp, stats }) {
                   }}
                 >
                   <svg
-                    ref={stageDialRef}
+                    ref={stageDialSvgRef}
                     viewBox="0 0 500 500"
+                    style={{ opacity: 0.1, transform: "scale(0.93)" }}
                     className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
                   >
                     <circle
@@ -1547,7 +1547,7 @@ export default function LandingView({ onEnterApp, stats }) {
                       strokeWidth="3"
                       strokeLinecap="round"
                       strokeDasharray={innerCirc}
-                      strokeDashoffset={innerCirc * 0.95}
+                      strokeDashoffset={innerCirc * 0.96}
                       transform="rotate(-90 250 250)"
                     />
 
@@ -1580,8 +1580,18 @@ export default function LandingView({ onEnterApp, stats }) {
 
                   <canvas
                     ref={stageCanvasRef}
-                    className="w-[77%] h-[77%] rounded-full"
+                    onPointerDown={onStageDown}
+                    onPointerMove={onStageMove}
+                    onPointerUp={onStageUp}
+                    onPointerLeave={onStageUp}
+                    className="w-[90%] h-[90%] block cursor-grab active:cursor-grabbing touch-none"
                   />
+
+                  {stageIdx === 0 && (
+                    <span className="pointer-events-none absolute -bottom-2 font-mono text-[10.5px] text-stone-400 tracking-wider">
+                      • SERET 360° • GULIR KE BAWAH
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1621,7 +1631,7 @@ export default function LandingView({ onEnterApp, stats }) {
                     })}
                   </div>
 
-                  <div className="grid grid-cols-4 gap-1">
+                  <div className="grid grid-cols-5 gap-1">
                     {STAGE_CHAPTERS.map((ch, i) => (
                       <button
                         key={ch.id}
@@ -1664,7 +1674,6 @@ export default function LandingView({ onEnterApp, stats }) {
                 ke kartu di bawah untuk menyorot lapisan model 3D-nya.
               </p>
 
-              {/* Komposisi Korpus Aktif */}
               <div className="sec-reveal opacity-0 pt-2 space-y-2 max-w-md">
                 <div className="flex items-center justify-between text-xs font-mono">
                   <span className="font-semibold text-[#1C1917]">Komposisi Korpus Aktif</span>
@@ -1689,7 +1698,6 @@ export default function LandingView({ onEnterApp, stats }) {
               </div>
             </div>
 
-            {/* Canvas Model 3D Terurai */}
             <div className="lg:col-span-7 sec-reveal opacity-0">
               <div className="relative rounded-2xl bg-white/70 border border-stone-200/80 p-3 shadow-sm">
                 <canvas
@@ -1708,7 +1716,6 @@ export default function LandingView({ onEnterApp, stats }) {
             </div>
           </div>
 
-          {/* 4 Kartu Modul Interaktif */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {MODULES_DATA.map(({ num, tab, title, layerLabel, accent, metric, desc, Icon }, idx) => {
               const isHover = hoveredModIdx === idx;
