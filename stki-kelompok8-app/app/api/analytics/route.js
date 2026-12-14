@@ -51,15 +51,23 @@ export async function GET() {
 
     // 2. Agregasi langsung 10 kueri uji untuk TF-IDF dan Kurva Sensitivitas BM25 (b = 0.00..1.00)
     const bValues = [0.0, 0.25, 0.5, 0.75, 1.0];
+    const qCount = BENCHMARK_QUERIES.length || 1;
     let tfidfP = 0, tfidfS = 0, tfidfPj = 0, tfidfLoyal = 0, tfidfTotal = 0;
+    let tfSumP10 = 0, tfSumR10 = 0, tfSumMap10 = 0, tfSumNdcg10 = 0;
     const sensitivityCurve = [];
 
     for (let bi = 0; bi < bValues.length; bi++) {
       const bVal = bValues[bi];
       let p = 0, s = 0, pj = 0, loyal = 0, total = 0;
+      let sumP10 = 0, sumR10 = 0, sumMap10 = 0, sumNdcg10 = 0;
 
       for (const bq of BENCHMARK_QUERIES) {
         const res = runComparativeSearch(corpus, bq.query, 1.5, bVal, 10);
+        sumP10 += res.bm25Summary.precisionAtK;
+        sumR10 += res.bm25Summary.recallAtK;
+        sumMap10 += res.bm25Summary.apAtK;
+        sumNdcg10 += res.bm25Summary.ndcgAtK;
+
         for (const r of res.bm25Results) {
           total++;
           if (r.length_category === "Pendek") p++;
@@ -67,7 +75,13 @@ export async function GET() {
           else pj++;
           if (r.cluster_id === 1) loyal++;
         }
+
         if (bi === 0) {
+          tfSumP10 += res.tfidfSummary.precisionAtK;
+          tfSumR10 += res.tfidfSummary.recallAtK;
+          tfSumMap10 += res.tfidfSummary.apAtK;
+          tfSumNdcg10 += res.tfidfSummary.ndcgAtK;
+
           for (const r of res.tfidfResults) {
             tfidfTotal++;
             if (r.length_category === "Pendek") tfidfP++;
@@ -97,6 +111,10 @@ export async function GET() {
         panjangPct,
         loyalPct,
         deviationPct,
+        precisionAt10: Number((sumP10 / qCount).toFixed(4)),
+        recallAt10: Number((sumR10 / qCount).toFixed(4)),
+        mapAt10: Number((sumMap10 / qCount).toFixed(4)),
+        ndcgAt10: Number((sumNdcg10 / qCount).toFixed(4)),
       });
     }
 
@@ -123,6 +141,10 @@ export async function GET() {
         panjangPct: tfPanjang,
         loyalPct: tfLoyal,
         deviationPct: tfDeviation,
+        precisionAt10: Number((tfSumP10 / qCount).toFixed(4)),
+        recallAt10: Number((tfSumR10 / qCount).toFixed(4)),
+        mapAt10: Number((tfSumMap10 / qCount).toFixed(4)),
+        ndcgAt10: Number((tfSumNdcg10 / qCount).toFixed(4)),
       },
       sensitivityCurve,
     });
