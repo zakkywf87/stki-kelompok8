@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
 import FormulaModal from "@/components/FormulaModal";
+import IRMotionLayer from "@/components/IRMotionLayer";
 
 const PREFIX_META = {
   brand: { label: "Merek" },
@@ -465,6 +466,19 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <IRMotionLayer
+        activeTab={activeTab}
+        statsReady={Boolean(stats)}
+        searchResult={searchResult}
+        query={query}
+        b={b}
+        k1={k1}
+        lengthFilter={lengthFilter}
+        highlightCluster={highlightCluster}
+        compactRows={compactRows}
+        showAdvanced={showAdvanced}
+        selectedCustomer={selectedCustomer}
+      />
       {/* Frosted Warm-Ivory Editorial Topbar */}
       <header className="sticky top-0 z-40 frosted-bar">
         <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
