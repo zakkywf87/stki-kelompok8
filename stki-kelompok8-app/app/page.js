@@ -22,7 +22,6 @@ import {
   Minus,
   Filter,
   Tag,
-  BookOpen,
   Sigma,
   Zap,
   Copy,
@@ -31,11 +30,12 @@ import {
 } from "lucide-react";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
 import BrandLogo from "@/components/BrandLogo";
-import LandingView from "@/components/LandingView";
 import FormulaModal from "@/components/FormulaModal";
 import IRMotionLayer from "@/components/IRMotionLayer";
 import CategoryTokenPicker from "@/components/CategoryTokenPicker";
 import CustomSelect from "@/components/CustomSelect";
+import LandingView from "@/components/LandingView";
+import AnimatedCloseButton from "@/components/AnimatedCloseButton";
 
 const PREFIX_META = {
   brand: { label: "Merek" },
@@ -48,6 +48,13 @@ const PREFIX_META = {
 };
 
 const POPULAR_QUERY_IDS = ["Q01", "Q05", "Q07", "Q09"];
+
+const TAB_TITLES = {
+  search: "Komparasi TF-IDF & BM25 - STKI Kelompok 8",
+  analytics: "Analitik Visual - STKI Kelompok 8",
+  customers: "Database Profil - STKI Kelompok 8",
+  logs: "Riwayat Pencarian - STKI Kelompok 8",
+};
 
 function formatTokenHuman(token) {
   const idx = token.indexOf("_");
@@ -109,8 +116,8 @@ function getMatchedTokenCounts(profileText, queryTerms) {
 }
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState("search");
   const [showLanding, setShowLanding] = useState(true);
+  const [activeTab, setActiveTab] = useState("search");
   const [dbStatus, setDbStatus] = useState({ loading: true, connected: false, error: "" });
   const [stats, setStats] = useState(null);
   const [benchmarkQueries, setBenchmarkQueries] = useState([]);
@@ -155,20 +162,14 @@ export default function HomePage() {
 
   const activeTokens = useMemo(() => query.trim().split(/\s+/).filter(Boolean), [query]);
 
-  // Judul tab browser dinamis mengikuti tab aktif (spesifik di depan, nama proyek di belakang)
+  // Dynamic Browser Tab Title mengikuti halaman/tab aktif
   useEffect(() => {
     if (showLanding) {
       document.title = "Beranda - STKI Kelompok 8";
       return;
     }
-    const TAB_TITLES = {
-      search: "Komparasi TF-IDF & BM25 - STKI Kelompok 8",
-      analytics: "Analitik Visual - STKI Kelompok 8",
-      customers: "Database Profil - STKI Kelompok 8",
-      logs: "Riwayat Pencarian - STKI Kelompok 8",
-    };
-    document.title = TAB_TITLES[activeTab] || TAB_TITLES.search;
-  }, [activeTab, showLanding]);
+    document.title = TAB_TITLES[activeTab] || "Komparasi TF-IDF & BM25 - STKI Kelompok 8";
+  }, [showLanding, activeTab]);
 
   // Keyboard shortcuts: "/" fokus pencarian, "Esc" tutup modal/drawer
   useEffect(() => {
@@ -181,6 +182,7 @@ export default function HomePage() {
       }
       if (
         e.key === "/" &&
+        !showLanding &&
         activeTab === "search" &&
         !showFormula &&
         !selectedCustomer &&
@@ -195,7 +197,7 @@ export default function HomePage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTab, showFormula, selectedCustomer, showClearLogsConfirm, clearingAllLogs]);
+  }, [showLanding, activeTab, showFormula, selectedCustomer, showClearLogsConfirm, clearingAllLogs]);
 
   const groupedVocab = useMemo(() => {
     const groups = {};
@@ -299,8 +301,8 @@ export default function HomePage() {
   }, [custPage, custCluster, custLength, custSearch]);
 
   useEffect(() => {
-    if (activeTab === "customers" && dbStatus.connected) fetchCustomers();
-  }, [activeTab, dbStatus.connected, fetchCustomers]);
+    if (!showLanding && activeTab === "customers" && dbStatus.connected) fetchCustomers();
+  }, [showLanding, activeTab, dbStatus.connected, fetchCustomers]);
 
   const fetchLogs = useCallback(async () => {
     setLogsLoading(true);
@@ -314,8 +316,8 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (activeTab === "logs" && dbStatus.connected) fetchLogs();
-  }, [activeTab, dbStatus.connected, fetchLogs]);
+    if (!showLanding && activeTab === "logs" && dbStatus.connected) fetchLogs();
+  }, [showLanding, activeTab, dbStatus.connected, fetchLogs]);
 
   const handleDeleteLog = async (id) => {
     await fetch(id ? `/api/logs?id=${id}` : "/api/logs", { method: "DELETE" });
@@ -326,8 +328,8 @@ export default function HomePage() {
     setClearingAllLogs(true);
     try {
       await fetch("/api/logs", { method: "DELETE" });
-      setShowClearLogsConfirm(false);
       await fetchLogs();
+      setShowClearLogsConfirm(false);
     } finally {
       setClearingAllLogs(false);
     }
@@ -484,16 +486,19 @@ export default function HomePage() {
   const maxTfidfScore = searchResult?.tfidfResults?.[0]?.score || 1;
   const maxBm25Score = searchResult?.bm25Results?.[0]?.score || 1;
 
-  const handleEnterApp = (targetTab = "search") => {
-    setActiveTab(targetTab);
-    setShowLanding(false);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
   if (showLanding) {
-    return <LandingView onEnterApp={handleEnterApp} stats={stats} />;
+    return (
+      <LandingView
+        stats={stats}
+        onEnterApp={(targetTab = "search") => {
+          setActiveTab(targetTab);
+          setShowLanding(false);
+          if (typeof window !== "undefined") {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        }}
+      />
+    );
   }
 
   return (
@@ -511,22 +516,25 @@ export default function HomePage() {
         showAdvanced={showAdvanced}
         selectedCustomer={selectedCustomer}
       />
+
       {/* Frosted Warm-Ivory Editorial Topbar */}
       <header className="sticky top-0 z-40 frosted-bar">
         <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          {/* Editorial Brand Identity */}
+          {/* Editorial Brand Identity (Klik untuk kembali ke Beranda) */}
           <button
             type="button"
-            onClick={() => setShowLanding(true)}
-            className="flex items-center gap-3 text-left group focus:outline-none"
-            title="Kembali ke beranda"
+            onClick={() => {
+              setShowLanding(true);
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            title="Kembali ke Beranda"
+            className="flex items-center gap-2.5 text-left group"
           >
-            <BrandLogo
-              size={36}
-              className="shrink-0 rounded-xl shadow-sm transition-transform duration-200 group-hover:scale-105"
-            />
+            <BrandLogo size={34} className="shrink-0 rounded-xl shadow-sm transition-transform group-hover:scale-105" />
             <div>
-              <h1 className="text-sm font-bold text-[#1C1917] leading-tight tracking-tight">
+              <h1 className="text-sm font-bold text-[#1C1917] leading-tight tracking-tight group-hover:text-[#9F1239] transition">
                 STKI Kelompok 8{" "}
                 <span className="text-[#9F1239] font-semibold hidden sm:inline">• TF-IDF vs Okapi BM25</span>
               </h1>
@@ -606,9 +614,10 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Asymmetric Editorial Bento KPI Strip (Khusus Tab Komparasi IR) */}
+        {/* Asymmetric Editorial Bento KPI Strip — khusus tab Komparasi IR */}
         {activeTab === "search" && stats && (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            {/* Highlight Bento Card: Exaggerated Typographic Hierarchy */}
             <div className="lg:col-span-4 bento-card p-3.5 flex items-center justify-between gap-3 bg-gradient-to-br from-white via-white to-rose-50/40">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E] flex items-center gap-1.5">
@@ -642,6 +651,7 @@ export default function HomePage() {
               </div>
             </div>
 
+            {/* 4 Modular Cluster Compartments */}
             <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <button
                 type="button"
@@ -695,7 +705,10 @@ export default function HomePage() {
           </section>
         )}
 
-        {/* TAB: KOMPARASI IR */}
+        {/* TAB 4: VISUALISASI ANALITIK */}
+        {activeTab === "analytics" && <AnalyticsPanel />}
+
+        {/* TAB 1: ACADEMIC PAPER INK WORKBENCH */}
         {activeTab === "search" && (
           <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-4 items-start">
             {/* LEFT STICKY CONTROL RAIL */}
@@ -833,9 +846,6 @@ export default function HomePage() {
                     setB(nextB);
                     scheduleDebouncedSearch(query, k1, nextB, topK);
                   }}
-                  style={{
-                    background: `linear-gradient(to right, #9F1239 ${b * 100}%, #E7E5E4 ${b * 100}%)`,
-                  }}
                   className="nordic-range w-full"
                 />
                 <div className="grid grid-cols-4 gap-1.5">
@@ -875,7 +885,7 @@ export default function HomePage() {
               >
                 <span className="inline-flex items-center gap-1.5">
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#9F1239]" />
-                  10 Preset, Kategori & k₁
+                  10 Preset, Kategori &amp; k₁
                 </span>
                 {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
@@ -889,6 +899,7 @@ export default function HomePage() {
                     onSelectToken={handleAddToken}
                     onRemoveToken={handleRemoveToken}
                   />
+
                   <div>
                     <div className="flex justify-between text-[11px] mb-1">
                       <span className="text-stone-600 font-medium">Saturasi Frekuensi (<i>k₁</i>)</span>
@@ -904,9 +915,6 @@ export default function HomePage() {
                         const nextK1 = Number(e.target.value);
                         setK1(nextK1);
                         scheduleDebouncedSearch(query, nextK1, b, topK);
-                      }}
-                      style={{
-                        background: `linear-gradient(to right, #9F1239 ${((k1 - 0.5) / 2.5) * 100}%, #E7E5E4 ${((k1 - 0.5) / 2.5) * 100}%)`,
                       }}
                       className="nordic-range w-full"
                     />
@@ -989,6 +997,7 @@ export default function HomePage() {
                   </span>
                 </div>
 
+                {/* Micro Controls: Length Filter + Density + Latency */}
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80 text-[11px]">
                     {[
@@ -1095,6 +1104,7 @@ export default function HomePage() {
 
                     return (
                       <div key={panel.key} className={`bento-card overflow-hidden flex flex-col ${panel.cardAccent}`}>
+                        {/* Panel Header */}
                         <div className={`${panel.headerClass} px-4 py-3 flex items-center justify-between gap-2`}>
                           <div className="min-w-0">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
@@ -1109,6 +1119,7 @@ export default function HomePage() {
                           </span>
                         </div>
 
+                        {/* Integrated Length-Bias Distribution Bar */}
                         <div className="px-4 py-2.5 bg-white border-b border-stone-100 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                             <div className="flex items-center gap-3 text-stone-600 tabular-nums">
@@ -1138,14 +1149,15 @@ export default function HomePage() {
                           </div>
                         </div>
 
+                        {/* Scrollable Ranking Table */}
                         <div className="overflow-auto max-h-[540px]">
                           <table className="w-full text-left text-xs">
                             <thead className="bg-stone-50/90 border-b border-stone-200/80 text-[#57534E] sticky top-0 z-10 text-[11px]">
                               <tr>
                                 <th className="py-2 px-3 font-semibold">#</th>
-                                <th className="py-2 px-3 font-semibold">Pelanggan & Cocok</th>
+                                <th className="py-2 px-3 font-semibold">Pelanggan &amp; Cocok</th>
                                 <th className="py-2 px-3 font-semibold">Skor</th>
-                                <th className="py-2 px-3 font-semibold">Profil & Klaster</th>
+                                <th className="py-2 px-3 font-semibold">Profil &amp; Klaster</th>
                                 <th className="py-2 px-3 text-right font-semibold">Audit</th>
                               </tr>
                             </thead>
@@ -1278,10 +1290,7 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* TAB: ANALITIK 3D */}
-        {activeTab === "analytics" && <AnalyticsPanel />}
-
-        {/* TAB: DATABASE EXPLORER */}
+        {/* TAB 2: DATABASE EXPLORER */}
         {activeTab === "customers" && (
           <div className="bento-card p-4 space-y-3.5">
             <div className="flex flex-col md:flex-row gap-2.5 justify-between">
@@ -1424,7 +1433,7 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* TAB: RIWAYAT PENCARIAN */}
+        {/* TAB 3: LIVE SEARCH LOGS */}
         {activeTab === "logs" && (
           <div className="bento-card p-4 space-y-3.5">
             <div className="flex items-center justify-between">
@@ -1521,49 +1530,48 @@ export default function HomePage() {
         avgdl={stats?.avgDocLength || 21.27}
       />
 
-      {/* Pop-Up Konfirmasi Hapus Semua Riwayat */}
+      {/* Modal Konfirmasi Hapus Semua Riwayat Pencarian */}
       {showClearLogsConfirm && (
         <div
           className="fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => !clearingAllLogs && setShowClearLogsConfirm(false)}
         >
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="clear-logs-title"
-            className="bento-card max-w-md w-full p-5 shadow-2xl space-y-4"
+            className="bento-card max-w-md w-full p-5 shadow-2xl space-y-4 bg-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-[#9F1239] flex items-center justify-center shrink-0">
-                <AlertCircle className="w-5 h-5" />
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/80 text-[#9F1239] flex items-center justify-center shrink-0">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-bold text-[#1C1917]">
+                    Hapus Semua Riwayat Pencarian?
+                  </h3>
+                  <p className="text-xs text-[#57534E] leading-relaxed">
+                    Sebanyak <b className="text-[#1C1917]">{logs.length} catatan</b> di tabel{" "}
+                    <code className="px-1.5 py-0.5 rounded bg-stone-100 font-mono text-[11px] text-[#1C1917]">
+                      search_logs
+                    </code>{" "}
+                    (Supabase PostgreSQL) akan dihapus secara permanen dan tidak dapat dikembalikan.
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <h3 id="clear-logs-title" className="text-sm font-bold text-[#1C1917]">
-                  Hapus Semua Riwayat Pencarian?
-                </h3>
-                <p className="text-xs text-[#57534E] mt-1 leading-relaxed">
-                  Sebanyak <b className="text-[#1C1917]">{logs.length} catatan</b> di tabel{" "}
-                  <code className="font-mono bg-stone-100 px-1 py-0.5 rounded text-[11px]">search_logs</code>{" "}
-                  (Supabase PostgreSQL) akan dihapus secara permanen dan tidak dapat dikembalikan.
-                </p>
-              </div>
-              <button
-                type="button"
+              <AnimatedCloseButton
                 disabled={clearingAllLogs}
-                onClick={() => setShowClearLogsConfirm(false)}
-                className="p-1 rounded-lg hover:bg-stone-100 text-stone-400 disabled:opacity-40"
-              >
-                <X className="w-4 h-4" />
-              </button>
+                onClick={() => !clearingAllLogs && setShowClearLogsConfirm(false)}
+                ariaLabel="Tutup konfirmasi hapus riwayat"
+                title="Tutup"
+              />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100">
               <button
                 type="button"
                 disabled={clearingAllLogs}
                 onClick={() => setShowClearLogsConfirm(false)}
-                className="btn-tactile-secondary px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-50"
+                className="btn-tactile-secondary px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
               >
                 Batal
               </button>
@@ -1571,7 +1579,7 @@ export default function HomePage() {
                 type="button"
                 disabled={clearingAllLogs}
                 onClick={handleConfirmClearAllLogs}
-                className="btn-tactile-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-xs font-bold transition shadow-sm disabled:opacity-60"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 {clearingAllLogs ? "Menghapus..." : "Ya, Hapus Semua"}
@@ -1591,6 +1599,7 @@ export default function HomePage() {
             className="drawer-slide-in bg-[#FAF9F6] w-full max-w-xl h-full shadow-2xl border-l border-stone-200 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Drawer Header */}
             <div className="px-5 py-4 bg-white border-b border-stone-200 flex items-start justify-between gap-3">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#9F1239]">
@@ -1618,17 +1627,17 @@ export default function HomePage() {
                   {copiedJson ? <Check className="w-3.5 h-3.5 text-[#15803D]" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedJson ? "Tersalin" : "JSON"}
                 </button>
-                <button
-                  type="button"
+                <AnimatedCloseButton
                   onClick={() => setSelectedCustomer(null)}
-                  className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-500"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                  ariaLabel="Tutup Calculation Inspector"
+                  title="Tutup Calculation Inspector"
+                />
               </div>
             </div>
 
+            {/* Drawer Scrollable Body */}
             <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+              {/* RFM + Document Length Ratio Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="bg-white p-2.5 rounded-xl border border-stone-200/90">
                   <p className="text-[10px] text-[#57534E]">Recency</p>
@@ -1650,6 +1659,7 @@ export default function HomePage() {
                 </div>
               </div>
 
+              {/* Step-by-Step Mathematical Breakdown Table */}
               {inspectorAudit.breakdown.length > 0 && (
                 <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
                   <div className="px-3.5 py-2.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
@@ -1700,6 +1710,7 @@ export default function HomePage() {
                 </div>
               )}
 
+              {/* Token Weight Heatmap Viewer */}
               <div className="bg-white rounded-xl border border-stone-200 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-bold text-[#1C1917]">
