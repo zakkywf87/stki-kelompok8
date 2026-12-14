@@ -20,7 +20,7 @@ const STAGE_CHAPTERS = [
     accent: "#9F1239",
     titleTop: "Komparasi",
     titleBottom: "TF-IDF vs BM25",
-    desc: "Uji akurasi temu kembali pada 3.291 profil pelanggan berbasis K-Means, atur normalisasi b secara real-time, dan audit setiap bobot token.",
+    desc: "Uji bias panjang dokumen pada 3.291 profil pelanggan berbasis K-Means, atur normalisasi b secara real-time, dan audit setiap bobot token.",
     isHero: true,
     isExploded: false,
     bullets: [
@@ -1447,7 +1447,7 @@ export default function LandingView({ onEnterApp, stats }) {
                 <p className="st-in text-[13.5px] sm:text-[14.5px] text-[#57534E] leading-[1.6]">
                   {activeChapter.isHero ? (
                     <>
-                      Uji akurasi temu kembali pada{" "}
+                      Uji bias panjang dokumen pada{" "}
                       <b className="text-[#1C1917]">{totalCustomers} profil pelanggan</b> berbasis
                       K-Means, atur normalisasi <i>b</i> secara real-time, dan audit setiap bobot token.
                     </>
