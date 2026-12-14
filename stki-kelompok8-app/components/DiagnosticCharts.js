@@ -1,0 +1,572 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import * as echarts from "echarts";
+import { Activity, BarChart2 } from "lucide-react";
+
+const FALLBACK_KMEANS_EVAL = [
+  { k: 1, inertia: 9873.0, silhouette: null, dbi: null },
+  { k: 2, inertia: 6052.67, silhouette: 0.3468, dbi: 1.115 },
+  { k: 3, inertia: 4162.9, silhouette: 0.3554, dbi: 0.9879, optimal: true },
+  { k: 4, inertia: 3364.9, silhouette: 0.3343, dbi: 1.0394 },
+  { k: 5, inertia: 2925.02, silhouette: 0.3272, dbi: 1.0825 },
+  { k: 6, inertia: 2571.95, silhouette: 0.3028, dbi: null },
+  { k: 7, inertia: 2252.93, silhouette: 0.3143, dbi: null },
+  { k: 8, inertia: 2053.55, silhouette: 0.2982, dbi: null },
+  { k: 9, inertia: 1880.75, silhouette: 0.2989, dbi: null },
+  { k: 10, inertia: 1747.37, silhouette: 0.2974, dbi: 1.0351 },
+];
+
+const HIST_COLORS = {
+  Pendek: "#4E79A7",
+  Sedang: "#6B7E8C",
+  Panjang: "#6F79A8",
+};
+
+export default function DiagnosticCharts({ data }) {
+  const kmeansElRef = useRef(null);
+  const kmeansInstRef = useRef(null);
+  const histElRef = useRef(null);
+  const histInstRef = useRef(null);
+
+  const [kmeansMode, setKmeansMode] = useState("dual"); // "dual" | "elbow" | "silhouette"
+
+  const kmeansEval = data?.kmeansEval?.length ? data.kmeansEval : FALLBACK_KMEANS_EVAL;
+  const lengthHistogram = data?.lengthHistogram || [];
+  const docStats = data?.docLengthStats || null;
+
+  // 1. ECharts: Evaluasi Klaster Optimal K-Means (Elbow WCSS & Silhouette Score)
+  useEffect(() => {
+    const el = kmeansElRef.current;
+    if (!el || !kmeansEval.length) return;
+
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
+    kmeansInstRef.current = chart;
+
+    const isDual = kmeansMode === "dual";
+    const isElbow = kmeansMode === "elbow";
+    const isSil = kmeansMode === "silhouette";
+
+    const filtered = isSil ? kmeansEval.filter((d) => d.k >= 2) : kmeansEval;
+    const xLabels = filtered.map((d) => `k=${d.k}`);
+
+    const inertiaSeries = {
+      name: "WCSS / Inertia",
+      type: "line",
+      yAxisIndex: 0,
+      symbol: "circle",
+      symbolSize: (_, params) => (filtered[params.dataIndex]?.k === 3 ? 12 : 7),
+      data: filtered.map((d) => ({
+        value: d.inertia,
+        itemStyle:
+          d.k === 3
+            ? { color: "#D62728", borderColor: "#FFFFFF", borderWidth: 2 }
+            : { color: "#1F77B4", borderColor: "#FFFFFF", borderWidth: 1.5 },
+      })),
+      lineStyle: { width: 2.5, color: "#1F77B4" },
+      itemStyle: { color: "#1F77B4" },
+      emphasis: { scale: 1.3 },
+      markLine: {
+        silent: true,
+        symbol: ["none", "none"],
+        lineStyle: { color: "#D62728", width: 1.6, type: "dashed" },
+        label: {
+          show: true,
+          formatter: "Optimal (k = 3)",
+          color: "#D62728",
+          fontSize: 10,
+          fontWeight: 700,
+          backgroundColor: "#FEF2F2",
+          padding: [2, 6],
+          borderRadius: 6,
+          distance: 6,
+        },
+        data: [{ xAxis: "k=3" }],
+      },
+    };
+
+    const silhouetteSeries = {
+      name: "Silhouette Score",
+      type: "line",
+      yAxisIndex: isDual ? 1 : 0,
+      symbol: "rect",
+      symbolSize: (_, params) => (filtered[params.dataIndex]?.k === 3 ? 12 : 7),
+      data: filtered.map((d) => ({
+        value: d.silhouette,
+        itemStyle:
+          d.k === 3
+            ? { color: "#D62728", borderColor: "#FFFFFF", borderWidth: 2 }
+            : { color: "#2CA02C", borderColor: "#FFFFFF", borderWidth: 1.5 },
+      })),
+      lineStyle: { width: 2.5, color: "#2CA02C" },
+      itemStyle: { color: "#2CA02C" },
+      emphasis: { scale: 1.3 },
+      ...(isSil
+        ? {
+            markLine: {
+              silent: true,
+              symbol: ["none", "none"],
+              lineStyle: { color: "#D62728", width: 1.6, type: "dashed" },
+              label: {
+                show: true,
+                formatter: "Tertinggi (0,3554)",
+                color: "#D62728",
+                fontSize: 10,
+                fontWeight: 700,
+                backgroundColor: "#FEF2F2",
+                padding: [2, 6],
+                borderRadius: 6,
+                distance: 6,
+              },
+              data: [{ xAxis: "k=3" }],
+            },
+          }
+        : {}),
+    };
+
+    const option = {
+      animationDuration: 700,
+      animationEasing: "cubicOut",
+      textStyle: {
+        fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
+      },
+      toolbox: {
+        right: 6,
+        top: -4,
+        itemSize: 13,
+        feature: {
+          saveAsImage: {
+            title: "Unduh PNG",
+            name: "evaluasi_kmeans_elbow_silhouette",
+            pixelRatio: 2,
+            backgroundColor: "#FFFFFF",
+          },
+        },
+        iconStyle: { borderColor: "#78716C" },
+        emphasis: { iconStyle: { borderColor: "#9F1239" } },
+      },
+      legend: {
+        top: 2,
+        left: 0,
+        itemWidth: 14,
+        itemHeight: 9,
+        itemGap: 14,
+        textStyle: { color: "#1C1917", fontSize: 11, fontWeight: 600 },
+      },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "rgba(255, 255, 255, 0.97)",
+        borderColor: "#E7E5E4",
+        borderWidth: 1,
+        padding: [10, 12],
+        textStyle: { color: "#1C1917", fontSize: 11.5 },
+        extraCssText: "box-shadow: 0 10px 25px -5px rgba(28, 25, 23, 0.12); border-radius: 12px;",
+        formatter: (params) => {
+          if (!Array.isArray(params) || !params.length) return "";
+          const row = filtered[params[0].dataIndex];
+          if (!row) return "";
+          return `
+            <div style="min-width:200px;">
+              <div style="font-weight:700;color:#1C1917;border-bottom:1px solid #F5F5F4;padding-bottom:4px;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
+                <span>Jumlah Klaster k = ${row.k}</span>
+                ${row.k === 3 ? `<span style="background:#D62728;color:#fff;font-size:9.5px;padding:1px 6px;border-radius:6px;">Optimal</span>` : ""}
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px;">
+                <span style="color:#57534E;">WCSS / Inertia:</span>
+                <span style="font-family:var(--font-mono),monospace;font-weight:700;color:#1F77B4;">${row.inertia.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px;">
+                <span style="color:#57534E;">Silhouette Score:</span>
+                <span style="font-family:var(--font-mono),monospace;font-weight:700;color:#2CA02C;">${row.silhouette !== null ? row.silhouette.toFixed(4) : "—"}</span>
+              </div>
+              ${
+                row.dbi !== null
+                  ? `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px;">
+                      <span style="color:#57534E;">Davies-Bouldin (DBI):</span>
+                      <span style="font-family:var(--font-mono),monospace;font-weight:700;color:#9F1239;">${row.dbi.toFixed(4)}</span>
+                    </div>`
+                  : ""
+              }
+            </div>
+          `;
+        },
+      },
+      grid: {
+        top: 48,
+        right: isDual ? 48 : 18,
+        bottom: 32,
+        left: 50,
+      },
+      xAxis: {
+        type: "category",
+        data: xLabels,
+        axisLine: { lineStyle: { color: "#D6D3D1" } },
+        axisTick: { show: false },
+        axisLabel: {
+          margin: 10,
+          formatter: (val) => (val === "k=3" ? `{opt|${val}}` : `{norm|${val}}`),
+          rich: {
+            opt: {
+              color: "#D62728",
+              fontWeight: 700,
+              fontSize: 11,
+              fontFamily: "var(--font-mono), monospace",
+            },
+            norm: {
+              color: "#57534E",
+              fontWeight: 500,
+              fontSize: 10.5,
+              fontFamily: "var(--font-mono), monospace",
+            },
+          },
+        },
+      },
+      yAxis: isDual
+        ? [
+            {
+              type: "value",
+              name: "Inertia",
+              nameTextStyle: { color: "#1F77B4", fontSize: 10, fontWeight: 700 },
+              min: 1000,
+              max: 10500,
+              axisLabel: {
+                color: "#57534E",
+                fontSize: 10,
+                formatter: (v) => `${(v / 1000).toFixed(0)}k`,
+              },
+              splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
+            },
+            {
+              type: "value",
+              name: "Silhouette",
+              nameTextStyle: { color: "#2CA02C", fontSize: 10, fontWeight: 700 },
+              min: 0.28,
+              max: 0.37,
+              axisLabel: {
+                color: "#2CA02C",
+                fontSize: 10,
+                fontFamily: "var(--font-mono), monospace",
+                formatter: (v) => v.toFixed(2),
+              },
+              splitLine: { show: false },
+            },
+          ]
+        : isElbow
+          ? [
+              {
+                type: "value",
+                name: "Inertia (WCSS)",
+                nameTextStyle: { color: "#1F77B4", fontSize: 10, fontWeight: 700 },
+                min: 1000,
+                max: 10500,
+                axisLabel: {
+                  color: "#57534E",
+                  fontSize: 10,
+                  formatter: (v) => v.toLocaleString("id-ID"),
+                },
+                splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
+              },
+            ]
+          : [
+              {
+                type: "value",
+                name: "Silhouette",
+                nameTextStyle: { color: "#2CA02C", fontSize: 10, fontWeight: 700 },
+                min: 0.29,
+                max: 0.365,
+                axisLabel: {
+                  color: "#2CA02C",
+                  fontSize: 10,
+                  fontFamily: "var(--font-mono), monospace",
+                  formatter: (v) => v.toFixed(2),
+                },
+                splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
+              },
+            ],
+      series: isDual ? [inertiaSeries, silhouetteSeries] : isElbow ? [inertiaSeries] : [silhouetteSeries],
+    };
+
+    chart.setOption(option, true);
+    const ro = new ResizeObserver(() => chart.resize());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [kmeansEval, kmeansMode]);
+
+  // 2. ECharts: Histogram Distribusi Panjang Dokumen (7..70 token + Zona Pendek/Sedang/Panjang)
+  useEffect(() => {
+    const el = histElRef.current;
+    if (!el || !lengthHistogram.length) return;
+
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
+    histInstRef.current = chart;
+
+    const xLabels = lengthHistogram.map((d) => String(d.length));
+    const maxCount = Math.max(...lengthHistogram.map((d) => d.count), 800);
+    const yMax = Math.ceil((maxCount + 100) / 200) * 200;
+
+    // Area batas kategori Pendek (<=14), Sedang (15-28), Panjang (>28)
+    const pendekItems = lengthHistogram.filter((d) => d.category === "Pendek");
+    const sedangItems = lengthHistogram.filter((d) => d.category === "Sedang");
+    const panjangItems = lengthHistogram.filter((d) => d.category === "Panjang");
+
+    const markAreas = [];
+    if (pendekItems.length) {
+      markAreas.push([
+        {
+          name: "Pendek (≤14)",
+          xAxis: String(pendekItems[0].length),
+          itemStyle: { color: "rgba(14, 165, 233, 0.08)" },
+          label: { show: true, position: "insideTop", color: "#0369A1", fontSize: 10, fontWeight: 700 },
+        },
+        { xAxis: String(pendekItems[pendekItems.length - 1].length) },
+      ]);
+    }
+    if (sedangItems.length) {
+      markAreas.push([
+        {
+          name: "Sedang (15–28)",
+          xAxis: String(sedangItems[0].length),
+          itemStyle: { color: "rgba(245, 158, 11, 0.09)" },
+          label: { show: true, position: "insideTop", color: "#B45309", fontSize: 10, fontWeight: 700 },
+        },
+        { xAxis: String(sedangItems[sedangItems.length - 1].length) },
+      ]);
+    }
+    if (panjangItems.length) {
+      markAreas.push([
+        {
+          name: "Panjang (>28)",
+          xAxis: String(panjangItems[0].length),
+          itemStyle: { color: "rgba(244, 63, 94, 0.08)" },
+          label: { show: true, position: "insideTop", color: "#BE123C", fontSize: 10, fontWeight: 700 },
+        },
+        { xAxis: String(panjangItems[panjangItems.length - 1].length) },
+      ]);
+    }
+
+    const option = {
+      animationDuration: 720,
+      animationEasing: "cubicOut",
+      textStyle: {
+        fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
+      },
+      toolbox: {
+        right: 6,
+        top: -4,
+        itemSize: 13,
+        feature: {
+          saveAsImage: {
+            title: "Unduh PNG",
+            name: "distribusi_panjang_dokumen",
+            pixelRatio: 2,
+            backgroundColor: "#FFFFFF",
+          },
+        },
+        iconStyle: { borderColor: "#78716C" },
+        emphasis: { iconStyle: { borderColor: "#9F1239" } },
+      },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow", shadowStyle: { color: "rgba(159, 18, 57, 0.04)" } },
+        backgroundColor: "rgba(255, 255, 255, 0.97)",
+        borderColor: "#E7E5E4",
+        borderWidth: 1,
+        padding: [10, 12],
+        textStyle: { color: "#1C1917", fontSize: 11.5 },
+        extraCssText: "box-shadow: 0 10px 25px -5px rgba(28, 25, 23, 0.12); border-radius: 12px;",
+        formatter: (params) => {
+          if (!Array.isArray(params) || !params.length) return "";
+          const row = lengthHistogram[params[0].dataIndex];
+          if (!row) return "";
+          return `
+            <div style="min-width:195px;">
+              <div style="font-weight:700;color:#1C1917;border-bottom:1px solid #F5F5F4;padding-bottom:4px;margin-bottom:5px;display:flex;justify-content:space-between;">
+                <span>Panjang ${row.length} Token</span>
+                <span style="font-size:10px;color:#57534E;">${row.category}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:12px;">
+                <span style="color:#57534E;">Jumlah Pelanggan:</span>
+                <span style="font-family:var(--font-mono),monospace;font-weight:700;">${row.count.toLocaleString("id-ID")}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px;">
+                <span style="color:#57534E;">Proporsi Korpus:</span>
+                <span style="font-family:var(--font-mono),monospace;font-weight:700;color:#9F1239;">${row.pct.toFixed(2)}%</span>
+              </div>
+            </div>
+          `;
+        },
+      },
+      grid: {
+        top: 42,
+        right: 16,
+        bottom: 42,
+        left: 46,
+      },
+      xAxis: {
+        type: "category",
+        name: "Panjang Dokumen (Token)",
+        nameLocation: "middle",
+        nameGap: 26,
+        nameTextStyle: { color: "#57534E", fontSize: 10.5, fontWeight: 600 },
+        data: xLabels,
+        axisLine: { lineStyle: { color: "#D6D3D1" } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: "#1C1917",
+          fontSize: 10.5,
+          fontWeight: 600,
+          fontFamily: "var(--font-mono), monospace",
+        },
+      },
+      yAxis: {
+        type: "value",
+        min: 0,
+        max: yMax,
+        axisLabel: { color: "#57534E", fontSize: 10.5 },
+        splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
+      },
+      series: [
+        {
+          name: "Jumlah Pelanggan",
+          type: "bar",
+          barWidth: "66%",
+          data: lengthHistogram.map((d) => ({
+            value: d.count,
+            itemStyle: {
+              color: HIST_COLORS[d.category] || "#4E79A7",
+              borderColor: "#1C1917",
+              borderWidth: 0.7,
+              borderRadius: [4, 4, 0, 0],
+            },
+          })),
+          label: {
+            show: true,
+            position: "top",
+            distance: 4,
+            fontSize: 9.5,
+            fontWeight: 700,
+            color: "#1C1917",
+            fontFamily: "var(--font-mono), monospace",
+          },
+          markArea: {
+            silent: true,
+            data: markAreas,
+          },
+        },
+      ],
+    };
+
+    chart.setOption(option, true);
+    const ro = new ResizeObserver(() => chart.resize());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [lengthHistogram]);
+
+  // Cleanup saat unmount
+  useEffect(() => {
+    return () => {
+      kmeansInstRef.current?.dispose();
+      histInstRef.current?.dispose();
+    };
+  }, []);
+
+  const totalDocs = docStats?.totalDocs || 3291;
+  const counts = docStats?.categoryCounts || { Pendek: 1391, Sedang: 1322, Panjang: 578 };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* KIRI: Evaluasi Klaster Optimal K-Means (k = 1..10) */}
+      <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-bold text-[#1C1917] flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#9F1239]" />
+              Evaluasi Klaster Optimal K-Means (k = 1–10)
+            </h2>
+            <p className="text-xs text-[#57534E] mt-0.5">
+              Kurva Metode Elbow (WCSS) dan Silhouette Score untuk validasi jumlah segmen pelanggan.
+            </p>
+          </div>
+
+          <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80 text-[11px]">
+            {[
+              { id: "dual", label: "Dual Axis" },
+              { id: "elbow", label: "Elbow" },
+              { id: "silhouette", label: "Silhouette" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setKmeansMode(tab.id)}
+                className={`px-2 py-1 rounded-md font-semibold transition ${
+                  kmeansMode === tab.id
+                    ? "bg-white text-[#9F1239] shadow-sm"
+                    : "text-[#57534E] hover:text-[#1C1917]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div ref={kmeansElRef} className="w-full h-[265px] sm:h-[280px]" />
+
+        <div className="grid grid-cols-3 gap-2 text-center text-[11px] pt-1">
+          <div className="rounded-xl bg-[#FAF9F6] border border-stone-200/90 p-2">
+            <span className="block text-[#57534E] font-medium">Titik Siku Optimal</span>
+            <span className="block font-mono font-extrabold text-sm text-[#D62728] mt-0.5">k = 3</span>
+          </div>
+          <div className="rounded-xl bg-[#FAF9F6] border border-stone-200/90 p-2">
+            <span className="block text-[#57534E] font-medium">Silhouette Tertinggi</span>
+            <span className="block font-mono font-extrabold text-sm text-[#2CA02C] mt-0.5">0,3554</span>
+          </div>
+          <div className="rounded-xl bg-[#FAF9F6] border border-stone-200/90 p-2">
+            <span className="block text-[#57534E] font-medium">DBI Terendah</span>
+            <span className="block font-mono font-extrabold text-sm text-[#1F77B4] mt-0.5">0,9879</span>
+          </div>
+        </div>
+      </div>
+
+      {/* KANAN: Histogram Distribusi Panjang Dokumen (7..70 token) */}
+      <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-bold text-[#1C1917] flex items-center gap-2">
+              <BarChart2 className="w-4 h-4 text-[#9F1239]" />
+              Distribusi Panjang Dokumen Profil Pelanggan
+            </h2>
+            <p className="text-xs text-[#57534E] mt-0.5">
+              Sebaran jumlah token ({docStats?.min ?? 7}–{docStats?.max ?? 70} token) beserta batas kategori P₃₃ dan P₆₇.
+            </p>
+          </div>
+
+          <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200/80 text-[11px] font-mono font-semibold text-[#9F1239]">
+            avgdl = {(docStats?.avgdl ?? 21.27).toFixed(2)} tok
+          </span>
+        </div>
+
+        <div ref={histElRef} className="w-full h-[265px] sm:h-[280px]" />
+
+        <div className="grid grid-cols-3 gap-2 text-center text-[11px] pt-1">
+          {[
+            { label: "Pendek (≤14 tok)", count: counts.Pendek, color: "#0369A1" },
+            { label: "Sedang (15–28 tok)", count: counts.Sedang, color: "#B45309" },
+            { label: "Panjang (>28 tok)", count: counts.Panjang, color: "#BE123C" },
+          ].map((item) => {
+            const pct = ((item.count / (totalDocs || 1)) * 100).toFixed(2);
+            return (
+              <div key={item.label} className="rounded-xl bg-[#FAF9F6] border border-stone-200/90 p-2">
+                <span className="block text-[#57534E] font-medium truncate">{item.label}</span>
+                <span className="block font-mono font-extrabold text-sm mt-0.5 tabular-nums" style={{ color: item.color }}>
+                  {item.count.toLocaleString("id-ID")}
+                </span>
+                <span className="block text-[10px] font-mono text-[#57534E]">{pct}% korpus</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
