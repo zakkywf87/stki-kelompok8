@@ -112,6 +112,8 @@ export default function KMeans2DViews({
   const pcaInstRef = useRef(null);
   const boxRefs = useRef([null, null, null]);
   const boxInsts = useRef([null, null, null]);
+  const pcaRevealedRef = useRef(false);
+  const boxRevealedRef = useRef(false);
 
   // Hitung PCA 2D (StandardScaler + Kovariansi 3x3) langsung dari sampel RFM
   const pcaData = useMemo(() => {
@@ -189,8 +191,17 @@ export default function KMeans2DViews({
     }
 
     const byCluster = { 1: [], 2: [], 3: [] };
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
     for (const p of rfmPoints) {
       const [pc1, pc2] = projectVec(p.r, p.f, p.m);
+      if (pc1 < minX) minX = pc1;
+      if (pc1 > maxX) maxX = pc1;
+      if (pc2 < minY) minY = pc2;
+      if (pc2 > maxY) maxY = pc2;
       if (byCluster[p.c]) {
         byCluster[p.c].push({
           value: [Number(pc1.toFixed(3)), Number(pc2.toFixed(3))],
@@ -217,10 +228,16 @@ export default function KMeans2DViews({
       var1Pct,
       var2Pct,
       totalPct: Number((var1Pct + var2Pct).toFixed(1)),
+      bounds: {
+        xMin: Math.floor(minX - 0.3),
+        xMax: Math.ceil(maxX + 0.3),
+        yMin: Math.floor(minY - 0.3),
+        yMax: Math.ceil(maxY + 0.3),
+      },
     };
   }, [rfmPoints, centroids]);
 
-  // Render ECharts PCA 2D
+  // Render ECharts PCA 2D dengan Stage & Reveal (panggung sumbu kosong -> klaster mekar berantai -> centroid ✕)
   useEffect(() => {
     if (mode !== "pca" || !pcaElRef.current || !pcaData) return;
 
@@ -228,42 +245,56 @@ export default function KMeans2DViews({
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     pcaInstRef.current = chart;
 
-    const series = [1, 2, 3]
-      .filter((cid) => visibleClusters[cid])
-      .map((cid) => ({
-        name: CLUSTER_META[cid].name,
-        type: "scatter",
-        symbolSize: 6.5,
-        data: pcaData.byCluster[cid],
-        itemStyle: {
-          color: CLUSTER_META[cid].color,
-          opacity: 0.78,
-        },
-        emphasis: {
-          scale: 1.7,
-          itemStyle: { opacity: 1, borderColor: "#1C1917", borderWidth: 1.5 },
-        },
-      }));
+    const activeCids = [1, 2, 3].filter((cid) => visibleClusters[cid]);
 
-    if (showCentroids) {
-      series.push({
-        name: "Centroid Klaster",
-        type: "scatter",
-        symbol: "path://M-6.4,-10 L0,-3.6 L6.4,-10 L10,-6.4 L3.6,0 L10,6.4 L6.4,10 L0,3.6 L-6.4,10 L-10,6.4 L-3.6,0 L-10,-6.4 Z",
-        symbolSize: 16,
-        z: 10,
-        data: pcaData.centroidPts.filter((c) => visibleClusters[c.cid]),
-        itemStyle: {
-          color: "#D62728",
-          borderColor: "#1C1917",
-          borderWidth: 1.5,
-          opacity: 1,
-        },
-      });
-    }
+    const fullClusterSeries = activeCids.map((cid) => ({
+      id: `cluster-${cid}`,
+      name: CLUSTER_META[cid].name,
+      type: "scatter",
+      symbolSize: 6.5,
+      animation: true,
+      animationDuration: 760,
+      animationEasing: "cubicOut",
+      animationDelay: (idx) => (idx % 36) * 14,
+      animationDurationUpdate: 480,
+      data: pcaData.byCluster[cid],
+      itemStyle: {
+        color: CLUSTER_META[cid].color,
+        opacity: 0.78,
+      },
+      emphasis: {
+        scale: 1.7,
+        itemStyle: { opacity: 1, borderColor: "#1C1917", borderWidth: 1.5 },
+      },
+    }));
 
-    const option = {
-      animationDuration: 650,
+    const centroidSeries = showCentroids
+      ? {
+          id: "cluster-centroids",
+          name: "Centroid Klaster",
+          type: "scatter",
+          symbol: "path://M-6.4,-10 L0,-3.6 L6.4,-10 L10,-6.4 L3.6,0 L10,6.4 L6.4,10 L0,3.6 L-6.4,10 L-10,6.4 L-3.6,0 L-10,-6.4 Z",
+          symbolSize: 16,
+          z: 10,
+          animation: true,
+          animationDuration: 620,
+          animationEasing: "backOut",
+          animationDelay: (idx) => idx * 120,
+          data: pcaData.centroidPts.filter((c) => visibleClusters[c.cid]),
+          itemStyle: {
+            color: "#D62728",
+            borderColor: "#1C1917",
+            borderWidth: 1.5,
+            opacity: 1,
+          },
+        }
+      : null;
+
+    const allSeries = centroidSeries ? [...fullClusterSeries, centroidSeries] : fullClusterSeries;
+
+    const baseOption = {
+      animation: true,
+      animationDuration: 760,
       animationEasing: "cubicOut",
       textStyle: {
         fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
@@ -332,6 +363,8 @@ export default function KMeans2DViews({
       },
       xAxis: {
         type: "value",
+        min: pcaData.bounds.xMin,
+        max: pcaData.bounds.xMax,
         name: `Principal Component 1 (${pcaData.var1Pct}% varians)`,
         nameLocation: "middle",
         nameGap: 30,
@@ -342,6 +375,8 @@ export default function KMeans2DViews({
       },
       yAxis: {
         type: "value",
+        min: pcaData.bounds.yMin,
+        max: pcaData.bounds.yMax,
         name: `Principal Component 2 (${pcaData.var2Pct}% varians)`,
         nameLocation: "middle",
         nameGap: 42,
@@ -350,16 +385,55 @@ export default function KMeans2DViews({
         axisLabel: { color: "#57534E", fontSize: 10.5, fontFamily: "var(--font-mono), monospace" },
         splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
       },
-      series,
     };
 
-    chart.setOption(option, true);
+    const timers = [];
+
+    if (!pcaRevealedRef.current) {
+      pcaRevealedRef.current = true;
+      // Tahap 1: Tampilkan panggung sumbu PC1 & PC2 kosong terlebih dahulu
+      chart.setOption(
+        {
+          ...baseOption,
+          series: allSeries.map((ser) => ({ ...ser, data: [] })),
+        },
+        true
+      );
+
+      // Tahap 2: Mekarkan titik tiap klaster secara berantai (Klaster 1 -> 2 -> 3)
+      fullClusterSeries.forEach((ser, idx) => {
+        timers.push(
+          setTimeout(() => {
+            if (!chart.isDisposed()) {
+              chart.setOption({ series: [ser] });
+            }
+          }, 110 + idx * 280)
+        );
+      });
+
+      // Tahap 3: Munculkan simbol Centroid ✕ merah paling akhir dengan efek pop halus
+      if (centroidSeries) {
+        timers.push(
+          setTimeout(() => {
+            if (!chart.isDisposed()) {
+              chart.setOption({ series: [centroidSeries] });
+            }
+          }, 110 + fullClusterSeries.length * 280 + 140)
+        );
+      }
+    } else {
+      chart.setOption({ ...baseOption, series: allSeries }, true);
+    }
+
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      timers.forEach(clearTimeout);
+    };
   }, [mode, pcaData, visibleClusters, showCentroids]);
 
-  // Render 3 Panel ECharts Boxplot RFM (Recency, Frequency, Monetary)
+  // Render 3 Panel ECharts Boxplot RFM dengan Stage & Reveal (panggung kosong -> kotak muncul berantai kiri ke kanan -> outlier)
   useEffect(() => {
     if (mode !== "boxplot" || !rfmPoints.length) return;
 
@@ -370,7 +444,12 @@ export default function KMeans2DViews({
     ];
 
     const observers = [];
+    const timers = [];
     const activeCids = [1, 2, 3].filter((cid) => visibleClusters[cid]);
+    const shouldStageReveal = !boxRevealedRef.current;
+    if (shouldStageReveal) {
+      boxRevealedRef.current = true;
+    }
 
     metrics.forEach((metric, mIdx) => {
       const el = boxRefs.current[mIdx];
@@ -378,6 +457,15 @@ export default function KMeans2DViews({
 
       const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
       boxInsts.current[mIdx] = chart;
+
+      const allVals = rfmPoints.map((p) => Number(p[metric.key]));
+      const rawMax = Math.max(1, ...allVals);
+      const yMax =
+        metric.key === "m"
+          ? Math.ceil((rawMax * 1.06) / 10000) * 10000
+          : metric.key === "r"
+            ? Math.ceil((rawMax * 1.06) / 100) * 100
+            : Math.ceil(rawMax + 1);
 
       const boxItems = activeCids.map((cid) => {
         const vals = rfmPoints.filter((p) => p.c === cid).map((p) => Number(p[metric.key]));
@@ -391,8 +479,47 @@ export default function KMeans2DViews({
         });
       });
 
-      const option = {
-        animationDuration: 620,
+      const boxSeries = {
+        id: `rfm-box-${metric.key}`,
+        name: metric.title,
+        type: "boxplot",
+        boxWidth: [22, 40],
+        animation: true,
+        animationDuration: 920,
+        animationEasing: "cubicOut",
+        animationDelay: (idx) => idx * 140,
+        animationDurationUpdate: 520,
+        data: boxItems.map((b) => ({
+          value: b.stats,
+          itemStyle: {
+            color: CLUSTER_META[b.cid].color,
+            opacity: 0.78,
+            borderColor: "#1C1917",
+            borderWidth: 1.4,
+          },
+        })),
+      };
+
+      const outlierSeries = {
+        id: `rfm-outlier-${metric.key}`,
+        name: "Outlier",
+        type: "scatter",
+        symbolSize: 5,
+        animation: true,
+        animationDuration: 520,
+        animationEasing: "cubicOut",
+        animationDelay: (idx) => Math.min(idx * 16, 300),
+        data: outlierDots,
+        itemStyle: {
+          color: "#FFFFFF",
+          borderColor: "#57534E",
+          borderWidth: 1.2,
+        },
+      };
+
+      const baseOption = {
+        animation: true,
+        animationDuration: 920,
         animationEasing: "cubicOut",
         textStyle: {
           fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
@@ -463,6 +590,8 @@ export default function KMeans2DViews({
         },
         yAxis: {
           type: "value",
+          min: 0,
+          max: yMax,
           axisLabel: {
             color: "#57534E",
             fontSize: 9.5,
@@ -471,36 +600,43 @@ export default function KMeans2DViews({
           },
           splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
         },
-        series: [
-          {
-            name: metric.title,
-            type: "boxplot",
-            boxWidth: [22, 40],
-            data: boxItems.map((b) => ({
-              value: b.stats,
-              itemStyle: {
-                color: CLUSTER_META[b.cid].color,
-                opacity: 0.78,
-                borderColor: "#1C1917",
-                borderWidth: 1.4,
-              },
-            })),
-          },
-          {
-            name: "Outlier",
-            type: "scatter",
-            symbolSize: 5,
-            data: outlierDots,
-            itemStyle: {
-              color: "#FFFFFF",
-              borderColor: "#57534E",
-              borderWidth: 1.2,
-            },
-          },
-        ],
       };
 
-      chart.setOption(option, true);
+      if (shouldStageReveal) {
+        // Tahap 1: Tampilkan panggung sumbu kosong terlebih dahulu
+        chart.setOption(
+          {
+            ...baseOption,
+            series: [
+              { ...boxSeries, data: [] },
+              { ...outlierSeries, data: [] },
+            ],
+          },
+          true
+        );
+
+        // Tahap 2: Munculkan kotak boxplot berantai dari panel kiri ke kanan (Recency -> Frequency -> Monetary)
+        const baseDelay = 110 + mIdx * 200;
+        timers.push(
+          setTimeout(() => {
+            if (!chart.isDisposed()) {
+              chart.setOption({ series: [boxSeries] });
+            }
+          }, baseDelay)
+        );
+
+        // Tahap 3: Susul dengan titik outlier setelah kotak terbentuk
+        timers.push(
+          setTimeout(() => {
+            if (!chart.isDisposed()) {
+              chart.setOption({ series: [outlierSeries] });
+            }
+          }, baseDelay + 560)
+        );
+      } else {
+        chart.setOption({ ...baseOption, series: [boxSeries, outlierSeries] }, true);
+      }
+
       const ro = new ResizeObserver(() => chart.resize());
       ro.observe(el);
       observers.push(ro);
@@ -508,12 +644,15 @@ export default function KMeans2DViews({
 
     return () => {
       observers.forEach((ro) => ro.disconnect());
+      timers.forEach(clearTimeout);
     };
   }, [mode, rfmPoints, visibleClusters]);
 
-  // Cleanup saat unmount atau ganti mode
+  // Cleanup dan reset status reveal saat unmount atau ganti mode
   useEffect(() => {
     return () => {
+      pcaRevealedRef.current = false;
+      boxRevealedRef.current = false;
       pcaInstRef.current?.dispose();
       pcaInstRef.current = null;
       boxInsts.current.forEach((inst) => inst?.dispose());
