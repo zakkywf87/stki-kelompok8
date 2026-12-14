@@ -30,6 +30,7 @@ import {
   AlignJustify,
 } from "lucide-react";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
+import BrandLogo from "../components/BrandLogo";
 import FormulaModal from "@/components/FormulaModal";
 import IRMotionLayer from "@/components/IRMotionLayer";
 import CategoryTokenPicker from "@/components/CategoryTokenPicker";
@@ -485,19 +486,26 @@ export default function HomePage() {
       <header className="sticky top-0 z-40 frosted-bar">
         <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           {/* Editorial Brand Identity */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#BE123C] to-[#9F1239] flex items-center justify-center shadow-sm shrink-0">
-              <BookOpen className="w-4 h-4 text-white" />
-            </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab("search")}
+            className="flex items-center gap-3 text-left group focus:outline-none"
+            title="Kembali ke beranda Komparasi IR"
+          >
+            <BrandLogo
+              size={36}
+              className="shrink-0 rounded-xl shadow-sm transition-transform duration-200 group-hover:scale-105"
+            />
             <div>
               <h1 className="text-sm font-bold text-[#1C1917] leading-tight tracking-tight">
                 STKI Kelompok 8{" "}
                 <span className="text-[#9F1239] font-semibold hidden sm:inline">• TF-IDF vs Okapi BM25</span>
               </h1>
               <p className="text-[11px] text-[#57534E] leading-tight">
-                Aplikasi Temu Kembali Informasi Profil E-Commerce • S1 PTI Universitas Negeri Surabaya
+                Aplikasi Temu Kembali Informasi Profil Pelanggan • S1 PTI Universitas Negeri Surabaya
               </p>
             </div>
+          </button>
           </div>
 
           {/* Segmented Pill Navigation */}
