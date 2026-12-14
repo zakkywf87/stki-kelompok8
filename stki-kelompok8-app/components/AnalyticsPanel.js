@@ -99,6 +99,8 @@ export default function AnalyticsPanel() {
   const curveChartInstRef = useRef(null);
   const prevLengthModeRef = useRef(null);
   const prevCurveModeRef = useRef(null);
+  const lengthRevealedRef = useRef(false);
+  const curveRevealedRef = useRef(false);
 
   // Refs Anime.js (KPI Cards & Animated Scorecard)
   const modelCardsWrapRef = useRef(null);
@@ -203,7 +205,7 @@ export default function AnalyticsPanel() {
           }
         }
       },
-      { threshold: 0.28 }
+      { threshold: 0.42 }
     );
 
     if (elL) io.observe(elL);
@@ -465,7 +467,7 @@ export default function AnalyticsPanel() {
   // =========================================================================
   useEffect(() => {
     const el = lengthChartElRef.current;
-    if (!el || !data || !modelSeries.length || !lengthInView) return;
+    if (!el || !data || !modelSeries.length) return;
 
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     lengthChartInstRef.current = chart;
@@ -727,11 +729,47 @@ export default function AnalyticsPanel() {
       }),
     };
 
-    if (prevLengthModeRef.current !== lengthChartMode) {
-      chart.clear();
+    const modeChanged = prevLengthModeRef.current !== lengthChartMode;
+    const needsStageReveal = !lengthInView || !lengthRevealedRef.current || modeChanged;
+    const timers = [];
+
+    if (needsStageReveal) {
+      const zeroSeries = option.series.map((ser) => ({
+        ...ser,
+        label: { ...ser.label, show: false },
+        data: ser.data.map((d) => ({ ...d, value: 0 })),
+      }));
+      chart.setOption(
+        {
+          ...option,
+          animationDurationUpdate: 1350,
+          animationEasingUpdate: "cubicOut",
+          series: zeroSeries,
+        },
+        true
+      );
       prevLengthModeRef.current = lengthChartMode;
+
+      if (lengthInView) {
+        lengthRevealedRef.current = true;
+        timers.push(
+          setTimeout(() => {
+            if (!chart.isDisposed()) {
+              chart.setOption({
+                series: option.series.map((ser, sIdx) => ({
+                  ...ser,
+                  animationDurationUpdate: 1350,
+                  animationEasingUpdate: "cubicOut",
+                  animationDelayUpdate: (idx) => idx * 140 + sIdx * 120,
+                })),
+              });
+            }
+          }, 90)
+        );
+      }
+    } else {
+      chart.setOption(option, true);
     }
-    chart.setOption(option, true);
 
     const ro = new ResizeObserver(() => {
       chart.resize();
@@ -740,6 +778,7 @@ export default function AnalyticsPanel() {
 
     return () => {
       ro.disconnect();
+      timers.forEach(clearTimeout);
     };
   }, [data, modelSeries, lengthChartMode, focusedModel, lengthInView]);
 
@@ -748,7 +787,7 @@ export default function AnalyticsPanel() {
   // =========================================================================
   useEffect(() => {
     const el = curveChartElRef.current;
-    if (!el || !data?.sensitivityCurve?.length || !curveInView) return;
+    if (!el || !data?.sensitivityCurve?.length) return;
 
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     curveChartInstRef.current = chart;
@@ -1046,11 +1085,45 @@ export default function AnalyticsPanel() {
       ],
     };
 
-    if (prevCurveModeRef.current !== curveRightMode) {
-      chart.clear();
+    const curveModeChanged = prevCurveModeRef.current !== curveRightMode;
+    const needsCurveReveal = !curveInView || !curveRevealedRef.current || curveModeChanged;
+    const curveTimers = [];
+    const fourthName = isNdcg ? "NDCG@10 (kanan)" : "Total Deviasi Bias (%)";
+
+    if (needsCurveReveal) {
+      chart.setOption(
+        {
+          ...option,
+          legend: {
+            ...option.legend,
+            selected: {
+              "Pendek (%)": false,
+              "Sedang (%)": false,
+              "Panjang (%)": false,
+              [fourthName]: false,
+            },
+          },
+        },
+        true
+      );
       prevCurveModeRef.current = curveRightMode;
+
+      if (curveInView) {
+        curveRevealedRef.current = true;
+        const seq = ["Pendek (%)", "Sedang (%)", "Panjang (%)", fourthName];
+        seq.forEach((seriesName, idx) => {
+          curveTimers.push(
+            setTimeout(() => {
+              if (!chart.isDisposed()) {
+                chart.dispatchAction({ type: "legendSelect", name: seriesName });
+              }
+            }, 90 + idx * 320)
+          );
+        });
+      }
+    } else {
+      chart.setOption(option, true);
     }
-    chart.setOption(option, true);
 
     const handleSeriesClick = (params) => {
       if (typeof params.dataIndex === "number") {
@@ -1083,6 +1156,7 @@ export default function AnalyticsPanel() {
 
     return () => {
       ro.disconnect();
+      curveTimers.forEach(clearTimeout);
       chart.off("click", handleSeriesClick);
       zr.off("click", handleZrClick);
     };
@@ -1414,48 +1488,48 @@ export default function AnalyticsPanel() {
               showCentroids={showCentroids}
             />
           ) : (
-            <div className="relative rounded-xl overflow-hidden border border-stone-200 bg-white select-none shadow-inner">
-              <canvas
-                ref={canvasRef}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerLeave={() => {
-                  handlePointerUp();
-                  setHoveredPoint(null);
-                }}
-                className="w-full h-[380px] sm:h-[420px] block cursor-grab active:cursor-grabbing touch-none"
-              />
+          <div className="relative rounded-xl overflow-hidden border border-stone-200 bg-white select-none shadow-inner">
+            <canvas
+              ref={canvasRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerLeave={() => {
+                handlePointerUp();
+                setHoveredPoint(null);
+              }}
+              className="w-full h-[380px] sm:h-[420px] block cursor-grab active:cursor-grabbing touch-none"
+            />
 
-              {hoveredPoint && (
-                <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm text-[#1C1917] border border-stone-200 rounded-xl p-3 text-xs shadow-lg pointer-events-none min-w-[210px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-bold text-sm">{hoveredPoint.id}</span>
-                    <span
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: CLUSTER_STYLE[hoveredPoint.c]?.color }}
-                    />
-                  </div>
-                  <p className="text-[#57534E] text-[11px] mt-0.5 font-medium">
-                    {CLUSTER_STYLE[hoveredPoint.c]?.name}
-                  </p>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 pt-2 border-t border-stone-100 text-[11px] tabular-nums">
-                    <span className="text-[#57534E]">Recency:</span>
-                    <span className="font-mono font-semibold text-right">{hoveredPoint.r} hari</span>
-                    <span className="text-[#57534E]">Frequency:</span>
-                    <span className="font-mono font-semibold text-right">{hoveredPoint.f}x</span>
-                    <span className="text-[#57534E]">Monetary:</span>
-                    <span className="font-mono font-semibold text-right">
-                      ₹{Number(hoveredPoint.m).toLocaleString("id-ID")}
-                    </span>
-                    <span className="text-[#57534E]">Panjang Profil:</span>
-                    <span className="font-mono font-semibold text-right">
-                      {hoveredPoint.len} tok ({hoveredPoint.cat})
-                    </span>
-                  </div>
+            {hoveredPoint && (
+              <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm text-[#1C1917] border border-stone-200 rounded-xl p-3 text-xs shadow-lg pointer-events-none min-w-[210px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-sm">{hoveredPoint.id}</span>
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: CLUSTER_STYLE[hoveredPoint.c]?.color }}
+                  />
                 </div>
-              )}
-            </div>
+                <p className="text-[#57534E] text-[11px] mt-0.5 font-medium">
+                  {CLUSTER_STYLE[hoveredPoint.c]?.name}
+                </p>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 pt-2 border-t border-stone-100 text-[11px] tabular-nums">
+                  <span className="text-[#57534E]">Recency:</span>
+                  <span className="font-mono font-semibold text-right">{hoveredPoint.r} hari</span>
+                  <span className="text-[#57534E]">Frequency:</span>
+                  <span className="font-mono font-semibold text-right">{hoveredPoint.f}x</span>
+                  <span className="text-[#57534E]">Monetary:</span>
+                  <span className="font-mono font-semibold text-right">
+                    ₹{Number(hoveredPoint.m).toLocaleString("id-ID")}
+                  </span>
+                  <span className="text-[#57534E]">Panjang Profil:</span>
+                  <span className="font-mono font-semibold text-right">
+                    {hoveredPoint.len} tok ({hoveredPoint.cat})
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
           )}
 
           <div className="overflow-x-auto border border-stone-200/80 rounded-xl">
