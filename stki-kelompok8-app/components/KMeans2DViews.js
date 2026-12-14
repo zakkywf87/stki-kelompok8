@@ -249,14 +249,15 @@ export default function KMeans2DViews({
       series.push({
         name: "Centroid Klaster",
         type: "scatter",
-        symbol: "path://M-6,-6 L6,6 M6,-6 L-6,6",
-        symbolSize: 15,
+        symbol: "path://M-6.4,-10 L0,-3.6 L6.4,-10 L10,-6.4 L3.6,0 L10,6.4 L6.4,10 L0,3.6 L-6.4,10 L-10,6.4 L-3.6,0 L-10,-6.4 Z",
+        symbolSize: 16,
         z: 10,
         data: pcaData.centroidPts.filter((c) => visibleClusters[c.cid]),
         itemStyle: {
           color: "#D62728",
           borderColor: "#1C1917",
-          borderWidth: 2.2,
+          borderWidth: 1.5,
+          opacity: 1,
         },
       });
     }
