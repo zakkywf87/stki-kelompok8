@@ -13,6 +13,7 @@ import {
   Crosshair,
   Sparkles,
 } from "lucide-react";
+import DiagnosticCharts from "./DiagnosticCharts";
 
 // Pewarnaan Klaster K-Means (Matplotlib tab10)
 const CLUSTER_STYLE = {
@@ -1373,6 +1374,9 @@ export default function AnalyticsPanel() {
           </div>
         </div>
       </div>
+
+      {/* SECTION 1.5: DIAGNOSTIK DATA (ELBOW-SILHOUETTE & HISTOGRAM PANJANG DOKUMEN) */}
+      <DiagnosticCharts data={data} />
 
       {/* SECTION 2 & 3: APACHE ECHARTS + ANIME.JS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
