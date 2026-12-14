@@ -32,6 +32,7 @@ import {
 import AnalyticsPanel from "@/components/AnalyticsPanel";
 import FormulaModal from "@/components/FormulaModal";
 import IRMotionLayer from "@/components/IRMotionLayer";
+import CategoryTokenPicker from "@/components/CategoryTokenPicker";
 
 const PREFIX_META = {
   brand: { label: "Merek" },
@@ -844,29 +845,13 @@ export default function HomePage() {
 
               {showAdvanced && (
                 <div className="pt-2.5 space-y-3 border-t border-stone-100 text-xs">
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {Object.entries(PREFIX_META).map(([prefix, meta]) => (
-                      <select
-                        key={prefix}
-                        defaultValue=""
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            handleAddToken(e.target.value, true);
-                            e.target.value = "";
-                          }
-                        }}
-                        className="px-2 py-1.5 rounded-lg border border-stone-200 bg-white text-[11px] text-stone-700"
-                      >
-                        <option value="">+ {meta.label}</option>
-                        {(groupedVocab[prefix] || []).map((item) => (
-                          <option key={item.token} value={item.token}>
-                            {item.human}
-                          </option>
-                        ))}
-                      </select>
-                    ))}
-                  </div>
-
+                  <CategoryTokenPicker
+                    prefixMeta={PREFIX_META}
+                    groupedVocab={groupedVocab}
+                    activeTokens={activeTokens}
+                    onSelectToken={handleAddToken}
+                    onRemoveToken={handleRemoveToken}
+                  />
                   <div>
                     <div className="flex justify-between text-[11px] mb-1">
                       <span className="text-stone-600 font-medium">Saturasi Frekuensi (<i>k₁</i>)</span>
