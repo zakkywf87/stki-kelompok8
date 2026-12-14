@@ -3,6 +3,13 @@
 import { useEffect, useRef } from "react";
 import anime from "animejs";
 
+const TAB_ORDER = {
+  search: 0,
+  analytics: 1,
+  customers: 2,
+  logs: 3,
+};
+
 function prefersReducedMotion() {
   if (typeof window === "undefined") return true;
   return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
@@ -34,6 +41,7 @@ export default function IRMotionLayer({
 }) {
   const kpiAnimatedRef = useRef(false);
   const prevQueryRef = useRef(query);
+  const prevTabRef = useRef(activeTab);
 
   // 1. Stagger masuk 5 kartu KPI Bento saat data korpus pertama kali siap
   useEffect(() => {
@@ -55,29 +63,134 @@ export default function IRMotionLayer({
     });
   }, [statsReady]);
 
-  // 2. Transisi halus saat berpindah Tab (Komparasi IR / Analitik 3D / Database / Riwayat)
+  // 2. Transisi arah (directional glide) saat berpindah antar-tab + spring pada tombol tab aktif
   useEffect(() => {
-    if (prefersReducedMotion()) return;
-    const mainChildren = document.querySelectorAll("main > div");
-    if (!mainChildren.length) return;
+    const prevIdx = TAB_ORDER[prevTabRef.current] ?? 0;
+    const nextIdx = TAB_ORDER[activeTab] ?? 0;
+    const dir = nextIdx >= prevIdx ? 1 : -1;
+    prevTabRef.current = activeTab;
 
-    anime.remove(mainChildren);
-    anime({
-      targets: mainChildren,
-      translateY: [8, 0],
-      opacity: [0.35, 1],
-      duration: 360,
-      easing: "easeOutCubic",
-      complete: () => clearInlineStyles(mainChildren),
+    if (prefersReducedMotion()) return;
+
+    const rafId = requestAnimationFrame(() => {
+      // Animasi tombol tab aktif di navbar
+      const activeNavBtn = document.querySelector("header nav button.bg-white");
+      if (activeNavBtn) {
+        anime.remove(activeNavBtn);
+        anime({
+          targets: activeNavBtn,
+          scale: [0.93, 1.03, 1],
+          duration: 340,
+          easing: "easeOutBack",
+          complete: () => clearInlineStyles(activeNavBtn),
+        });
+      }
+
+      // Animasi masuk konten tab dengan arah geser yang halus
+      const tabContainers = document.querySelectorAll("main > div");
+      if (tabContainers.length) {
+        anime.remove(tabContainers);
+        anime({
+          targets: tabContainers,
+          translateX: [dir * 16, 0],
+          translateY: [6, 0],
+          opacity: [0, 1],
+          duration: 420,
+          easing: "easeOutExpo",
+          complete: () => clearInlineStyles(tabContainers),
+        });
+      }
     });
+
+    return () => cancelAnimationFrame(rafId);
   }, [activeTab]);
 
-  // 3. Animasi kaskade hasil pemeringkatan TF-IDF vs Okapi BM25 saat pencarian / parameter berubah
+  // 3. Animasi otomatis saat konten asynchronous selesai dimuat pada Tab Analitik 3D, Database, dan Riwayat
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    if (activeTab !== "analytics" && activeTab !== "customers" && activeTab !== "logs") return;
+
+    const mainEl = document.querySelector("main");
+    if (!mainEl) return;
+
+    let analyticsAnimated = false;
+    let lastTableSig = "";
+    let debounceTimer = null;
+
+    const animateLoadedTabContent = () => {
+      // A. Tab Analitik 3D: stagger 5 kartu bento setelah skeleton selesai
+      if (activeTab === "analytics") {
+        const hasSkeleton = mainEl.querySelector(".skeleton-shimmer");
+        if (hasSkeleton || analyticsAnimated) return;
+
+        const cards = mainEl.querySelectorAll("main > div .bento-card");
+        if (!cards.length) return;
+        analyticsAnimated = true;
+
+        anime.remove(cards);
+        anime({
+          targets: cards,
+          translateY: [16, 0],
+          opacity: [0, 1],
+          scale: [0.985, 1],
+          delay: anime.stagger(85, { start: 30 }),
+          duration: 540,
+          easing: "easeOutExpo",
+          complete: () => clearInlineStyles(cards),
+        });
+        return;
+      }
+
+      // B. Tab Database & Tab Riwayat: kaskade baris tabel setelah data Supabase masuk / halaman berubah
+      if (activeTab === "customers" || activeTab === "logs") {
+        const rows = mainEl.querySelectorAll("main > div table tbody tr");
+        if (!rows.length) return;
+
+        // Jangan animasikan baris pesan loading/kosong (1 kolom colSpan)
+        const firstRowCells = rows[0]?.querySelectorAll("td")?.length || 0;
+        if (firstRowCells <= 1) return;
+
+        const sig = `${activeTab}:${rows.length}:${rows[0]?.textContent?.slice(0, 32) || ""}`;
+        if (sig === lastTableSig) return;
+        lastTableSig = sig;
+
+        // Batasi stagger agar halaman dengan banyak baris tetap responsif & cepat
+        const targets = Array.from(rows).slice(0, 25);
+        anime.remove(targets);
+        anime({
+          targets,
+          translateY: [8, 0],
+          opacity: [0, 1],
+          delay: anime.stagger(18, { start: 20 }),
+          duration: 380,
+          easing: "easeOutExpo",
+          complete: () => clearInlineStyles(targets),
+        });
+      }
+    };
+
+    // Jalankan sekali saat mount (jika data sudah siap di cache)
+    const initialRaf = requestAnimationFrame(animateLoadedTabContent);
+
+    const observer = new MutationObserver(() => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(animateLoadedTabContent, 25);
+    });
+
+    observer.observe(mainEl, { childList: true, subtree: true });
+
+    return () => {
+      cancelAnimationFrame(initialRaf);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      observer.disconnect();
+    };
+  }, [activeTab]);
+
+  // 4. Animasi kaskade hasil pemeringkatan TF-IDF vs Okapi BM25 saat pencarian / parameter berubah
   useEffect(() => {
     if (activeTab !== "search" || !searchResult || prefersReducedMotion()) return;
 
     const rafId = requestAnimationFrame(() => {
-      // Baris tabel (hanya yang tidak sedang diredupkan filter klaster)
       const rows = document.querySelectorAll("main table tbody tr:not(.opacity-30)");
       if (rows.length) {
         anime.remove(rows);
@@ -92,7 +205,6 @@ export default function IRMotionLayer({
         });
       }
 
-      // Progress bar skor mengembang halus dari kiri ke kanan
       const scoreBars = document.querySelectorAll("main table tbody tr td:nth-child(3) .rounded-full > div");
       if (scoreBars.length) {
         scoreBars.forEach((bar) => {
@@ -109,7 +221,6 @@ export default function IRMotionLayer({
         });
       }
 
-      // Efek pulse halus pada kartu KPI "Efek Normalisasi BM25"
       const insightNumber = document.querySelector("main > section .lg\\:col-span-4 .text-2xl");
       if (insightNumber) {
         anime.remove(insightNumber);
@@ -126,7 +237,7 @@ export default function IRMotionLayer({
     return () => cancelAnimationFrame(rafId);
   }, [activeTab, searchResult, b, k1]);
 
-  // 4. Transisi halus saat ganti filter panjang (Semua/Pendek/Sedang/Panjang) atau Lega/Rapat
+  // 5. Transisi halus saat ganti filter panjang (Semua/Pendek/Sedang/Panjang) atau Lega/Rapat
   useEffect(() => {
     if (activeTab !== "search" || !searchResult || prefersReducedMotion()) return;
 
@@ -149,7 +260,7 @@ export default function IRMotionLayer({
     return () => cancelAnimationFrame(rafId);
   }, [activeTab, lengthFilter, compactRows, searchResult]);
 
-  // 5. Sorotan lembut saat klik kartu KPI Klaster (Total Korpus / K1 / K2 / K3)
+  // 6. Sorotan lembut saat klik kartu KPI Klaster (Total Korpus / K1 / K2 / K3)
   useEffect(() => {
     if (activeTab !== "search" || prefersReducedMotion()) return;
 
@@ -171,7 +282,7 @@ export default function IRMotionLayer({
     return () => cancelAnimationFrame(rafId);
   }, [activeTab, highlightCluster]);
 
-  // 6. Spring pop saat menambah/menghapus chip token di Query Builder
+  // 7. Spring pop saat menambah/menghapus chip token di Query Builder
   useEffect(() => {
     if (prevQueryRef.current === query) return;
     prevQueryRef.current = query;
@@ -195,7 +306,7 @@ export default function IRMotionLayer({
     return () => cancelAnimationFrame(rafId);
   }, [activeTab, query]);
 
-  // 7. Transisi masuk panel Advanced (10 Preset, Kategori & k1)
+  // 8. Transisi masuk panel Advanced (10 Preset, Kategori & k1)
   useEffect(() => {
     if (!showAdvanced || activeTab !== "search" || prefersReducedMotion()) return;
 
@@ -216,7 +327,7 @@ export default function IRMotionLayer({
     return () => cancelAnimationFrame(rafId);
   }, [activeTab, showAdvanced]);
 
-  // 8. Animasi masuk halus kartu-kartu di dalam Slide-Over Calculation Inspector
+  // 9. Animasi masuk halus kartu-kartu di dalam Slide-Over Calculation Inspector
   useEffect(() => {
     if (!selectedCustomer || prefersReducedMotion()) return;
 
@@ -239,7 +350,7 @@ export default function IRMotionLayer({
     return () => cancelAnimationFrame(rafId);
   }, [selectedCustomer]);
 
-  // 9. Mikro-interaksi taktil halus saat menekan tombol di workbench
+  // 10. Mikro-interaksi taktil halus saat menekan tombol di workbench
   useEffect(() => {
     if (prefersReducedMotion()) return;
 
