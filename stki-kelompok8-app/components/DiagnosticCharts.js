@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as echarts from "echarts";
 import { Activity, BarChart2 } from "lucide-react";
 
@@ -23,6 +23,57 @@ const HIST_COLORS = {
   Panjang: "#6F79A8",
 };
 
+const BOX_COLORS = {
+  Pendek: { fill: "#7FB3D5", border: "#1C1917" },
+  Sedang: { fill: "#E0A96D", border: "#1C1917" },
+  Panjang: { fill: "#DC7F7F", border: "#1C1917" },
+};
+
+function computeCategoryBoxplot(histogram, category) {
+  const items = histogram
+    .filter((d) => d.category === category && d.count > 0)
+    .sort((a, b) => a.length - b.length);
+
+  const expanded = [];
+  for (const it of items) {
+    for (let i = 0; i < it.count; i++) expanded.push(it.length);
+  }
+  if (!expanded.length) {
+    return { stats: [0, 0, 0, 0, 0], outliers: [], n: 0 };
+  }
+
+  const quantile = (arr, q) => {
+    const pos = (arr.length - 1) * q;
+    const base = Math.floor(pos);
+    const rest = pos - base;
+    if (arr[base + 1] !== undefined) {
+      return arr[base] + rest * (arr[base + 1] - arr[base]);
+    }
+    return arr[base];
+  };
+
+  const q1 = quantile(expanded, 0.25);
+  const med = quantile(expanded, 0.5);
+  const q3 = quantile(expanded, 0.75);
+  const iqr = q3 - q1;
+  const lowFence = q1 - 1.5 * iqr;
+  const highFence = q3 + 1.5 * iqr;
+
+  const inliers = expanded.filter((v) => v >= lowFence && v <= highFence);
+  const whiskerMin = inliers.length ? inliers[0] : expanded[0];
+  const whiskerMax = inliers.length ? inliers[inliers.length - 1] : expanded[expanded.length - 1];
+
+  const outliers = items
+    .filter((it) => it.length < lowFence || it.length > highFence)
+    .map((it) => ({ length: it.length, count: it.count }));
+
+  return {
+    stats: [whiskerMin, q1, med, q3, whiskerMax],
+    outliers,
+    n: expanded.length,
+  };
+}
+
 export default function DiagnosticCharts({ data }) {
   const kmeansElRef = useRef(null);
   const kmeansInstRef = useRef(null);
@@ -30,10 +81,19 @@ export default function DiagnosticCharts({ data }) {
   const histInstRef = useRef(null);
 
   const [kmeansMode, setKmeansMode] = useState("dual"); // "dual" | "elbow" | "silhouette"
+  const [distMode, setDistMode] = useState("histogram"); // "histogram" | "boxplot"
 
   const kmeansEval = data?.kmeansEval?.length ? data.kmeansEval : FALLBACK_KMEANS_EVAL;
   const lengthHistogram = data?.lengthHistogram || [];
   const docStats = data?.docLengthStats || null;
+
+  // Hitung avgdl akurat langsung dari histogram jika field avgdl dari API belum terisi
+  const computedAvgdl = useMemo(() => {
+    if (docStats?.avgdl && docStats.avgdl > 0) return docStats.avgdl;
+    const totalTok = lengthHistogram.reduce((acc, d) => acc + d.length * d.count, 0);
+    const totalN = lengthHistogram.reduce((acc, d) => acc + d.count, 0);
+    return totalN > 0 ? Number((totalTok / totalN).toFixed(2)) : 21.27;
+  }, [docStats, lengthHistogram]);
 
   // 1. ECharts: Evaluasi Klaster Optimal K-Means (Elbow WCSS & Silhouette Score)
   useEffect(() => {
@@ -292,7 +352,7 @@ export default function DiagnosticCharts({ data }) {
     return () => ro.disconnect();
   }, [kmeansEval, kmeansMode]);
 
-  // 2. ECharts: Histogram Distribusi Panjang Dokumen (7..70 token + Zona Pendek/Sedang/Panjang)
+  // 2. ECharts: Distribusi Panjang Dokumen (Toggle Histogram | Boxplot per Kategori)
   useEffect(() => {
     const el = histElRef.current;
     if (!el || !lengthHistogram.length) return;
@@ -300,11 +360,176 @@ export default function DiagnosticCharts({ data }) {
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     histInstRef.current = chart;
 
+    if (distMode === "boxplot") {
+      const cats = ["Pendek", "Sedang", "Panjang"];
+      const boxResults = cats.map((cat) => ({
+        cat,
+        ...computeCategoryBoxplot(lengthHistogram, cat),
+      }));
+
+      const outlierPoints = [];
+      boxResults.forEach((b, idx) => {
+        b.outliers.forEach((o) => {
+          outlierPoints.push({
+            value: [idx, o.length],
+            count: o.count,
+            cat: b.cat,
+          });
+        });
+      });
+
+      const option = {
+        animationDuration: 680,
+        animationEasing: "cubicOut",
+        textStyle: {
+          fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
+        },
+        toolbox: {
+          right: 6,
+          top: -4,
+          itemSize: 13,
+          feature: {
+            saveAsImage: {
+              title: "Unduh PNG",
+              name: "boxplot_panjang_dokumen_per_kategori",
+              pixelRatio: 2,
+              backgroundColor: "#FFFFFF",
+            },
+          },
+          iconStyle: { borderColor: "#78716C" },
+          emphasis: { iconStyle: { borderColor: "#9F1239" } },
+        },
+        tooltip: {
+          trigger: "item",
+          backgroundColor: "rgba(255, 255, 255, 0.97)",
+          borderColor: "#E7E5E4",
+          borderWidth: 1,
+          padding: [10, 12],
+          textStyle: { color: "#1C1917", fontSize: 11.5 },
+          extraCssText: "box-shadow: 0 10px 25px -5px rgba(28, 25, 23, 0.12); border-radius: 12px;",
+          formatter: (params) => {
+            if (params.seriesType === "scatter") {
+              return `
+                <div style="min-width:175px;">
+                  <div style="font-weight:700;color:#BE123C;border-bottom:1px solid #F5F5F4;padding-bottom:4px;margin-bottom:4px;">
+                    Outlier Kategori ${params.data.cat}
+                  </div>
+                  <div style="display:flex;justify-content:space-between;gap:12px;">
+                    <span style="color:#57534E;">Panjang Dokumen:</span>
+                    <span style="font-family:var(--font-mono),monospace;font-weight:700;">${params.data.value[1]} token</span>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px;">
+                    <span style="color:#57534E;">Jumlah Pelanggan:</span>
+                    <span style="font-family:var(--font-mono),monospace;font-weight:700;color:#9F1239;">${params.data.count}</span>
+                  </div>
+                </div>
+              `;
+            }
+            const b = boxResults[params.dataIndex];
+            if (!b) return "";
+            const [minV, q1, med, q3, maxV] = b.stats;
+            return `
+              <div style="min-width:195px;">
+                <div style="font-weight:700;color:#1C1917;border-bottom:1px solid #F5F5F4;padding-bottom:4px;margin-bottom:5px;display:flex;justify-content:space-between;">
+                  <span>Kategori ${b.cat}</span>
+                  <span style="font-size:10px;color:#57534E;">n = ${b.n.toLocaleString("id-ID")}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;">
+                  <span style="color:#57534E;">Whisker Bawah / Min:</span>
+                  <span style="font-family:var(--font-mono),monospace;font-weight:700;">${minV} tok</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;margin-top:2px;">
+                  <span style="color:#57534E;">Kuartil 1 (Q₁):</span>
+                  <span style="font-family:var(--font-mono),monospace;font-weight:700;">${q1} tok</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;margin-top:2px;">
+                  <span style="color:#57534E;">Median (Q₂):</span>
+                  <span style="font-family:var(--font-mono),monospace;font-weight:700;color:#9F1239;">${med} tok</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;margin-top:2px;">
+                  <span style="color:#57534E;">Kuartil 3 (Q₃):</span>
+                  <span style="font-family:var(--font-mono),monospace;font-weight:700;">${q3} tok</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;margin-top:2px;">
+                  <span style="color:#57534E;">Whisker Atas:</span>
+                  <span style="font-family:var(--font-mono),monospace;font-weight:700;">${maxV} tok</span>
+                </div>
+              </div>
+            `;
+          },
+        },
+        grid: {
+          top: 38,
+          right: 18,
+          bottom: 40,
+          left: 48,
+        },
+        xAxis: {
+          type: "category",
+          name: "Kategori Panjang Dokumen",
+          nameLocation: "middle",
+          nameGap: 25,
+          nameTextStyle: { color: "#57534E", fontSize: 10.5, fontWeight: 600 },
+          data: cats,
+          axisLine: { lineStyle: { color: "#D6D3D1" } },
+          axisTick: { show: false },
+          axisLabel: { color: "#1C1917", fontSize: 11, fontWeight: 600 },
+        },
+        yAxis: {
+          type: "value",
+          name: "Token",
+          nameTextStyle: { color: "#57534E", fontSize: 10, fontWeight: 600 },
+          min: 0,
+          max: 77,
+          interval: 7,
+          axisLabel: {
+            color: "#57534E",
+            fontSize: 10,
+            fontFamily: "var(--font-mono), monospace",
+            formatter: (v) => (v > 0 && v <= 70 ? String(v) : ""),
+          },
+          splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
+        },
+        series: [
+          {
+            name: "Sebaran Kuartil",
+            type: "boxplot",
+            boxWidth: [26, 48],
+            data: boxResults.map((b) => ({
+              value: b.stats,
+              itemStyle: {
+                color: BOX_COLORS[b.cat].fill,
+                borderColor: BOX_COLORS[b.cat].border,
+                borderWidth: 1.5,
+              },
+            })),
+          },
+          {
+            name: "Outlier",
+            type: "scatter",
+            symbol: "circle",
+            symbolSize: 8,
+            data: outlierPoints,
+            itemStyle: {
+              color: "#FFFFFF",
+              borderColor: "#BE123C",
+              borderWidth: 1.8,
+            },
+          },
+        ],
+      };
+
+      chart.setOption(option, true);
+      const ro = new ResizeObserver(() => chart.resize());
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+
+    // Mode default: Histogram Distribusi Panjang Dokumen (7..70 token)
     const xLabels = lengthHistogram.map((d) => String(d.length));
     const maxCount = Math.max(...lengthHistogram.map((d) => d.count), 800);
     const yMax = Math.ceil((maxCount + 100) / 200) * 200;
 
-    // Area batas kategori Pendek (<=14), Sedang (15-28), Panjang (>28)
     const pendekItems = lengthHistogram.filter((d) => d.category === "Pendek");
     const sedangItems = lengthHistogram.filter((d) => d.category === "Sedang");
     const panjangItems = lengthHistogram.filter((d) => d.category === "Panjang");
@@ -460,7 +685,7 @@ export default function DiagnosticCharts({ data }) {
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [lengthHistogram]);
+  }, [lengthHistogram, distMode]);
 
   // Cleanup saat unmount
   useEffect(() => {
@@ -528,22 +753,42 @@ export default function DiagnosticCharts({ data }) {
         </div>
       </div>
 
-      {/* KANAN: Histogram Distribusi Panjang Dokumen (7..70 token) */}
+      {/* KANAN: Distribusi Panjang Dokumen (Histogram | Boxplot per Kategori) */}
       <div className="bento-card p-4 sm:p-5 flex flex-col justify-between space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-[#1C1917] flex items-center gap-2">
               <BarChart2 className="w-4 h-4 text-[#9F1239]" />
-              Distribusi Panjang Dokumen Profil Pelanggan
+              {distMode === "boxplot"
+                ? "Sebaran & Variasi Panjang Dokumen per Kategori"
+                : "Distribusi Panjang Dokumen Profil Pelanggan"}
             </h2>
             <p className="text-xs text-[#57534E] mt-0.5">
-              Sebaran jumlah token ({docStats?.min ?? 7}–{docStats?.max ?? 70} token) beserta batas kategori P₃₃ dan P₆₇.
+              {distMode === "boxplot"
+                ? `Boxplot kuartil (Q₁, Median, Q₃) beserta outlier 56–70 token • avgdl = ${computedAvgdl.toFixed(2)} tok.`
+                : `Sebaran jumlah token (${docStats?.min ?? 7}–${docStats?.max ?? 70} token) • avgdl = ${computedAvgdl.toFixed(2)} tok.`}
             </p>
           </div>
 
-          <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200/80 text-[11px] font-mono font-semibold text-[#9F1239]">
-            avgdl = {(docStats?.avgdl ?? 21.27).toFixed(2)} tok
-          </span>
+          <div className="flex items-center bg-stone-100 p-0.5 rounded-lg border border-stone-200/80 text-[11px]">
+            {[
+              { id: "histogram", label: "Histogram" },
+              { id: "boxplot", label: "Boxplot" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setDistMode(tab.id)}
+                className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                  distMode === tab.id
+                    ? "bg-white text-[#9F1239] shadow-sm"
+                    : "text-[#57534E] hover:text-[#1C1917]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div ref={histElRef} className="w-full h-[265px] sm:h-[280px]" />
