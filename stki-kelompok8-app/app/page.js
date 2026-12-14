@@ -30,7 +30,7 @@ import {
   AlignJustify,
 } from "lucide-react";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
-import BrandLogo from "../components/BrandLogo";
+import BrandLogo from "@/components/BrandLogo";
 import FormulaModal from "@/components/FormulaModal";
 import IRMotionLayer from "@/components/IRMotionLayer";
 import CategoryTokenPicker from "@/components/CategoryTokenPicker";
