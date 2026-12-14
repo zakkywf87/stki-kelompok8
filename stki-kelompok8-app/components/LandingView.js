@@ -21,8 +21,8 @@ const STAGE_CHAPTERS = [
     titleBottom: "Parameter b",
     desc: "Mengatur penalti panjang dokumen b secara presisi agar profil pelanggan pendek, sedang, dan panjang tampil proporsional.",
     bullets: [
-      "DEVIASI BIAS TURUN 89,46% → 12,54%",
-      "KLASTER LOYAL NAIK 14% → 41%",
+      "DEVIASI BIAS 89,46% → 12,54%",
+      "KLASTER LOYAL 14% → 41%",
       "TITIK OPTIMAL b = 0,50 (k₁ = 1,5)",
     ],
     codeLines: [
@@ -63,8 +63,8 @@ const STAGE_CHAPTERS = [
     titleBottom: "K-Means RFM",
     desc: "Pemetaan pelanggan ke dalam tiga klaster nilai (Loyal, Reguler, Berisiko) berbasis Recency, Frequency, dan Monetary.",
     bullets: [
-      "KLASTER 1 LOYAL: 853 PROFIL (25,9%)",
-      "KLASTER 2 REGULER: 1.636 PROFIL (49,7%)",
+      "KLASTER 1 LOYAL: 853 (25,9%)",
+      "KLASTER 2 REGULER: 1.636 (49,7%)",
       "SILHOUETTE 0,3554 • DBI 0,9879",
     ],
     codeLines: [
@@ -113,42 +113,132 @@ const TEAM_MEMBERS = [
   "Sathiul Inayah",
 ];
 
-const DIAL_TICKS = Array.from({ length: 72 }, (_, i) => i);
-const SCRUB_TICKS = Array.from({ length: 36 }, (_, i) => i);
+// 144 fine ticks di bezel dial (seperti kepadatan kronograf animejs.com)
+const DIAL_TICKS = Array.from({ length: 144 }, (_, i) => i);
+const SCRUB_TICKS = Array.from({ length: 48 }, (_, i) => i);
 
-// Pembangkit deterministik partikel 3D untuk 3 klaster K-Means
-function createClusterNodes() {
-  const nodes = [];
-  const centers = [
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (t) => {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+};
+
+// ===========================================================================
+// PEMBANGKIT 126 PARTIKEL PERSISTEN YANG BERTRANSFORMASI HALUS DI 4 BAB SCROLL
+// ===========================================================================
+function createMorphParticles() {
+  const centers3D = [
     { cid: 1, color: "#15803D", cx: -0.58, cy: 0.28, cz: 0.22 },
     { cid: 2, color: "#1D4ED8", cx: 0.54, cy: 0.3, cz: -0.2 },
     { cid: 3, color: "#D97706", cx: 0.04, cy: -0.58, cz: 0.14 },
   ];
+
+  // 126 titik grid lingkaran untuk Bab 02 (Staggering Dot-Matrix)
+  const gridSlots = [];
+  const gridN = 13;
+  const half = (gridN - 1) / 2;
+  for (let r = 0; r < gridN; r++) {
+    for (let c = 0; c < gridN; c++) {
+      const dx = c - half;
+      const dy = r - half;
+      const d = Math.hypot(dx, dy);
+      if (d <= half + 0.15) {
+        gridSlots.push({
+          gx: (dx / (half + 0.4)) * 0.78,
+          gy: (dy / (half + 0.4)) * 0.78,
+          dist: d,
+        });
+      }
+    }
+  }
+  gridSlots.sort((a, b) => a.dist - b.dist);
+
+  // 9 kolom metrik untuk Bab 04 (P@10, MAP, NDCG x 3 model)
+  const metricGroups = [
+    { vals: [0.8, 0.92, 1.0] },
+    { vals: [0.73, 0.87, 1.0] },
+    { vals: [0.59, 0.8, 0.89] },
+  ];
+  const barColors = ["#D95F02", "#7570B3", "#15803D"];
+
   let seed = 88;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  for (const c of centers) {
+
+  const particles = [];
+  let idx = 0;
+
+  for (let cIdx = 0; cIdx < 3; cIdx++) {
+    const c = centers3D[cIdx];
     for (let i = 0; i < 42; i++) {
+      // State 0 (Clockwork): tersebar pada 3 sub-dial kronograf
+      const subCenters = [
+        { x: -0.43, y: 0.05 },
+        { x: 0.43, y: 0.05 },
+        { x: 0.0, y: 0.47 },
+      ];
+      const sc = subCenters[cIdx];
+      const subAng = (i / 42) * Math.PI * 2;
+      const isInner = i % 2 === 0;
+      const subRad = isInner ? 0.235 : 0.265;
+      const s0x = sc.x + Math.cos(subAng) * subRad;
+      const s0y = sc.y + Math.sin(subAng) * subRad;
+
+      // State 1 (Dot-Matrix): slot dari gridSlots
+      const slot = gridSlots[idx % gridSlots.length];
+
+      // State 2 (3D K-Means Sphere): koordinat bola 3D
       const u = rand() * Math.PI * 2;
       const v = Math.acos(2 * rand() - 1);
-      const r = 0.12 + rand() * 0.34;
-      nodes.push({
+      const r3 = 0.11 + rand() * 0.34;
+      const bx = c.cx + r3 * Math.sin(v) * Math.cos(u);
+      const by = c.cy + r3 * Math.sin(v) * Math.sin(u);
+      const bz = c.cz + r3 * Math.cos(v);
+
+      // State 3 (Metric Bar Pillars): 126 / 9 = 14 partikel per batang
+      const barIdx = idx % 9;
+      const gIdx = Math.floor(barIdx / 3);
+      const mIdx = barIdx % 3;
+      const stackRank = Math.floor(idx / 9);
+      const barHeight = metricGroups[gIdx].vals[mIdx];
+      const groupLeft = -0.56 + gIdx * 0.41;
+      const barCenterX = groupLeft + mIdx * 0.115 + 0.04;
+      const colOffset = stackRank % 2 === 0 ? -0.022 : 0.022;
+      const rowFrac = Math.floor(stackRank / 2) / 6.5;
+      const s3x = barCenterX + colOffset;
+      const s3y = 0.44 - rowFrac * (barHeight * 0.88);
+
+      particles.push({
+        idx,
         cid: c.cid,
         color: c.color,
-        bx: c.cx + r * Math.sin(v) * Math.cos(u),
-        by: c.cy + r * Math.sin(v) * Math.sin(u),
-        bz: c.cz + r * Math.cos(v),
-        size: 1.8 + rand() * 2.1,
+        barColor: barColors[mIdx],
+        s0x,
+        s0y,
+        subAng,
+        subIdx: cIdx,
+        s1x: slot.gx,
+        s1y: slot.gy,
+        s1Dist: slot.dist,
+        bx,
+        by,
+        bz,
+        s3x,
+        s3y,
+        size: 1.9 + rand() * 1.9,
         phase: rand() * Math.PI * 2,
       });
+      idx++;
     }
   }
-  return { nodes, centers };
+
+  return { particles, centers3D };
 }
 
-const CLUSTER_3D = createClusterNodes();
+const MORPH_DATA = createMorphParticles();
 
 function project3D(x, y, z, yaw, pitch, cx, cy, scale) {
   const cosY = Math.cos(yaw);
@@ -161,7 +251,7 @@ function project3D(x, y, z, yaw, pitch, cx, cy, scale) {
   const y2 = y * cosP - z1 * sinP;
   const z2 = y * sinP + z1 * cosP;
 
-  const dist = 3.6;
+  const dist = 3.5;
   const persp = dist / (dist - z2);
   return {
     sx: cx + x1 * scale * persp,
@@ -174,20 +264,26 @@ function project3D(x, y, z, yaw, pitch, cx, cy, scale) {
 export default function LandingView({ onEnterApp, stats }) {
   const [activeNav, setActiveNav] = useState("sec-hero");
   const [stageIdx, setStageIdx] = useState(0);
-  const [stageProgress, setStageProgress] = useState(0);
+  const [activeScrubTick, setActiveScrubTick] = useState(0);
 
   const heroWrapRef = useRef(null);
   const heroCanvasRef = useRef(null);
   const stageTrackRef = useRef(null);
   const stageCanvasRef = useRef(null);
+  const outerRingGroupRef = useRef(null);
+  const innerProgressArcRef = useRef(null);
+  const sweepArcRef = useRef(null);
   const stageDialRef = useRef(null);
   const stageTextRef = useRef(null);
   const stageCodeRef = useRef(null);
   const modulesRef = useRef(null);
   const startRef = useRef(null);
 
-  const stageProgressRef = useRef(0);
+  const targetProgressRef = useRef(0);
+  const smoothProgressRef = useRef(0);
   const stageIdxRef = useRef(0);
+  const lastScrubTickRef = useRef(0);
+  const heroScrollRef = useRef(0);
 
   const heroEngineRef = useRef({
     reveal: 0.12,
@@ -205,7 +301,7 @@ export default function LandingView({ onEnterApp, stats }) {
   const activeChapter = STAGE_CHAPTERS[stageIdx] || STAGE_CHAPTERS[0];
 
   // =========================================================================
-  // 1. HERO ENTRANCE (ANIME.JS) + 3D TECHNICAL WIREFRAME PIPELINE ENGINE
+  // 1. HERO ENTRANCE (ANIME.JS) + 3D COAXIAL WIREFRAME ENGINE (SCROLL-REACTIVE)
   // =========================================================================
   useEffect(() => {
     const cleanups = [];
@@ -214,10 +310,10 @@ export default function LandingView({ onEnterApp, stats }) {
       const items = heroWrapRef.current.querySelectorAll(".hero-in");
       const anim = anime({
         targets: items,
-        translateY: [22, 0],
+        translateY: [20, 0],
         opacity: [0, 1],
-        delay: anime.stagger(75, { start: 50 }),
-        duration: 780,
+        delay: anime.stagger(70, { start: 40 }),
+        duration: 760,
         easing: "easeOutExpo",
       });
       cleanups.push(() => anim.pause());
@@ -240,11 +336,12 @@ export default function LandingView({ onEnterApp, stats }) {
       const drawHeroEngine = () => {
         t += 0.011;
         const st = heroEngineRef.current;
-        if (!st.dragging) st.yaw += 0.004;
+        const hScroll = heroScrollRef.current;
+        if (!st.dragging) st.yaw += 0.0038;
 
         const dpr = window.devicePixelRatio || 1;
-        const w = canvas.clientWidth || 760;
-        const h = canvas.clientHeight || 290;
+        const w = canvas.clientWidth || 820;
+        const h = canvas.clientHeight || 300;
         if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
           canvas.width = Math.round(w * dpr);
           canvas.height = Math.round(h * dpr);
@@ -255,37 +352,42 @@ export default function LandingView({ onEnterApp, stats }) {
 
         const cx = w / 2;
         const cy = h / 2;
-        const scale = Math.min(w * 0.24, h * 0.52) * st.reveal;
-        const yaw = st.yaw;
-        const pitch = st.pitch + Math.sin(t * 0.6) * 0.04;
+        const scrollScale = 1 - hScroll * 0.16;
+        const scale = Math.min(w * 0.25, h * 0.54) * st.reveal * scrollScale;
+        const yaw = st.yaw + hScroll * 1.45;
+        const pitch = st.pitch + Math.sin(t * 0.55) * 0.04 + hScroll * 0.35;
 
-        // Ambient light mist
-        const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.56);
+        const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.min(w, h) * 0.58);
         glow.addColorStop(0, "rgba(159, 18, 57, 0.07)");
         glow.addColorStop(0.55, "rgba(29, 78, 216, 0.03)");
         glow.addColorStop(1, "rgba(250, 249, 246, 0)");
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, w, h);
 
-        // 3D Coaxial Blueprint Turbine / IR Pipeline Rings (homage 00:00 & 00:16)
         const rings = [
-          { x: -1.35, r: 0.52, color: "rgba(28, 25, 23, 0.24)", accent: "#D97706", segs: 32 },
-          { x: -0.92, r: 0.72, color: "rgba(28, 25, 23, 0.28)", accent: "#1D4ED8", segs: 36 },
-          { x: -0.42, r: 0.86, color: "rgba(159, 18, 57, 0.35)", accent: "#9F1239", segs: 42 },
-          { x: 0.0, r: 0.94, color: "rgba(159, 18, 57, 0.55)", accent: "#9F1239", segs: 48 },
-          { x: 0.42, r: 0.86, color: "rgba(21, 128, 61, 0.35)", accent: "#15803D", segs: 42 },
-          { x: 0.92, r: 0.72, color: "rgba(28, 25, 23, 0.28)", accent: "#15803D", segs: 36 },
-          { x: 1.35, r: 0.52, color: "rgba(28, 25, 23, 0.24)", accent: "#1D4ED8", segs: 32 },
+          { x: -1.35, r: 0.52, color: "rgba(28, 25, 23, 0.24)", accent: "#D97706", segs: 36 },
+          { x: -0.92, r: 0.72, color: "rgba(28, 25, 23, 0.28)", accent: "#1D4ED8", segs: 40 },
+          { x: -0.42, r: 0.87, color: "rgba(159, 18, 57, 0.38)", accent: "#9F1239", segs: 46 },
+          { x: 0.0, r: 0.96, color: "rgba(159, 18, 57, 0.58)", accent: "#9F1239", segs: 52 },
+          { x: 0.42, r: 0.87, color: "rgba(21, 128, 61, 0.38)", accent: "#15803D", segs: 46 },
+          { x: 0.92, r: 0.72, color: "rgba(28, 25, 23, 0.28)", accent: "#15803D", segs: 40 },
+          { x: 1.35, r: 0.52, color: "rgba(28, 25, 23, 0.24)", accent: "#1D4ED8", segs: 36 },
         ];
 
-        // Struts penghubung longitudinal (rangka mesin blueprint)
         for (let k = 0; k < 12; k++) {
-          const ang = (k / 12) * Math.PI * 2 + t * 0.4;
+          const ang = (k / 12) * Math.PI * 2 + t * 0.38;
           ctx.beginPath();
           rings.forEach((rg, idx) => {
-            const py = Math.cos(ang) * rg.r;
-            const pz = Math.sin(ang) * rg.r;
-            const p = project3D(rg.x, py, pz, yaw, pitch, cx, cy, scale);
+            const p = project3D(
+              rg.x * (1 - hScroll * 0.25),
+              Math.cos(ang) * rg.r,
+              Math.sin(ang) * rg.r,
+              yaw,
+              pitch,
+              cx,
+              cy,
+              scale
+            );
             if (idx === 0) ctx.moveTo(p.sx, p.sy);
             else ctx.lineTo(p.sx, p.sy);
           });
@@ -294,24 +396,24 @@ export default function LandingView({ onEnterApp, stats }) {
           ctx.stroke();
         }
 
-        // Gambar setiap cincin koaksial + titik node aktif
         rings.forEach((rg, rIdx) => {
+          const rx = rg.x * (1 - hScroll * 0.25);
           ctx.beginPath();
           for (let s = 0; s <= rg.segs; s++) {
             const ang = (s / rg.segs) * Math.PI * 2 + t * (rIdx % 2 === 0 ? 0.4 : -0.35);
-            const p = project3D(rg.x, Math.cos(ang) * rg.r, Math.sin(ang) * rg.r, yaw, pitch, cx, cy, scale);
+            const p = project3D(rx, Math.cos(ang) * rg.r, Math.sin(ang) * rg.r, yaw, pitch, cx, cy, scale);
             if (s === 0) ctx.moveTo(p.sx, p.sy);
             else ctx.lineTo(p.sx, p.sy);
           }
           ctx.strokeStyle = rg.color;
-          ctx.lineWidth = rIdx === 3 ? 1.8 : 1.15;
+          ctx.lineWidth = rIdx === 3 ? 1.85 : 1.15;
           ctx.stroke();
 
           for (let d = 0; d < 6; d++) {
             const ang = (d / 6) * Math.PI * 2 + t * (rIdx % 2 === 0 ? 0.9 : -0.75);
-            const p = project3D(rg.x, Math.cos(ang) * rg.r, Math.sin(ang) * rg.r, yaw, pitch, cx, cy, scale);
+            const p = project3D(rx, Math.cos(ang) * rg.r, Math.sin(ang) * rg.r, yaw, pitch, cx, cy, scale);
             ctx.beginPath();
-            ctx.arc(p.sx, p.sy, Math.max(1.5, 2.3 * p.persp), 0, Math.PI * 2);
+            ctx.arc(p.sx, p.sy, Math.max(1.6, 2.35 * p.persp), 0, Math.PI * 2);
             ctx.fillStyle = rg.accent;
             ctx.globalAlpha = Math.max(0.25, Math.min(0.95, 0.6 + p.depth * 0.25));
             ctx.fill();
@@ -319,7 +421,6 @@ export default function LandingView({ onEnterApp, stats }) {
           ctx.globalAlpha = 1;
         });
 
-        // Poros pusat (central IR axis)
         const pL = project3D(-1.6, 0, 0, yaw, pitch, cx, cy, scale);
         const pR = project3D(1.6, 0, 0, yaw, pitch, cx, cy, scale);
         ctx.beginPath();
@@ -342,18 +443,18 @@ export default function LandingView({ onEnterApp, stats }) {
   }, []);
 
   // =========================================================================
-  // 2. SCROLL ENGINE: KONTROL PROGRES STAGE STICKY + NAVIGASI AKTIF
+  // 2. SCROLL ENGINE: TANGKAP TARGET PROGRES TANPA MEMBUAT REACT LAG
   // =========================================================================
   useEffect(() => {
     const handleScroll = () => {
-      // A. Hitung progres sticky stage (0..1)
+      heroScrollRef.current = clamp01(window.scrollY / Math.max(1, window.innerHeight * 0.85));
+
       if (stageTrackRef.current) {
         const rect = stageTrackRef.current.getBoundingClientRect();
         const totalScrollable = Math.max(1, rect.height - window.innerHeight);
         const raw = -rect.top / totalScrollable;
-        const clamped = Math.max(0, Math.min(1, raw));
-        stageProgressRef.current = clamped;
-        setStageProgress(clamped);
+        const clamped = clamp01(raw);
+        targetProgressRef.current = clamped;
 
         const nextIdx = Math.min(
           STAGE_CHAPTERS.length - 1,
@@ -363,9 +464,14 @@ export default function LandingView({ onEnterApp, stats }) {
           stageIdxRef.current = nextIdx;
           setStageIdx(nextIdx);
         }
+
+        const nextTick = Math.round(clamped * (SCRUB_TICKS.length - 1));
+        if (nextTick !== lastScrubTickRef.current) {
+          lastScrubTickRef.current = nextTick;
+          setActiveScrubTick(nextTick);
+        }
       }
 
-      // B. Update navigasi aktif
       if (window.scrollY < 120) {
         setActiveNav("sec-hero");
         return;
@@ -395,10 +501,10 @@ export default function LandingView({ onEnterApp, stats }) {
       anime.remove(items);
       anime({
         targets: items,
-        translateY: [18, 0],
+        translateY: [16, 0],
         opacity: [0, 1],
-        delay: anime.stagger(55),
-        duration: 540,
+        delay: anime.stagger(50),
+        duration: 520,
         easing: "easeOutExpo",
       });
     }
@@ -409,7 +515,7 @@ export default function LandingView({ onEnterApp, stats }) {
         targets: stageCodeRef.current,
         translateY: [10, 0],
         opacity: [0.35, 1],
-        duration: 460,
+        duration: 440,
         easing: "easeOutExpo",
       });
     }
@@ -420,16 +526,17 @@ export default function LandingView({ onEnterApp, stats }) {
       anime({
         targets: ticks,
         opacity: [
-          { value: 0.95, duration: 150, easing: "easeOutQuad" },
-          { value: 0.32, duration: 420, easing: "easeOutSine" },
+          { value: 0.95, duration: 140, easing: "easeOutQuad" },
+          { value: 0.34, duration: 420, easing: "easeOutSine" },
         ],
-        delay: anime.stagger(8),
+        delay: anime.stagger(4),
       });
     }
   }, [stageIdx]);
 
   // =========================================================================
-  // 4. PERSISTENT CENTERED APERTURE CANVAS (4 VISUALISASI MORPHING 60FPS)
+  // 4. CONTINUOUS 60FPS MORPHING ENGINE (SILKY LERP DI SETIAP PIXEL SCROLL)
+  //    u = 0.0 (Kronograf) -> u = 1.0 (Dot-Matrix) -> u = 2.0 (3D K-Means) -> u = 3.0 (Bar Metrik)
   // =========================================================================
   useEffect(() => {
     const canvas = stageCanvasRef.current;
@@ -438,13 +545,39 @@ export default function LandingView({ onEnterApp, stats }) {
     let rafId;
     let t = 0;
 
-    const renderAperture = () => {
-      t += 0.018;
-      const prog = stageProgressRef.current;
-      const idx = stageIdxRef.current;
+    const innerCirc = 2 * Math.PI * 196;
+
+    const renderMorphStage = () => {
+      t += 0.016;
+
+      // Damped lerp agar perubahan objek di setiap scroll selalu halus seperti animejs.com
+      const targetP = targetProgressRef.current;
+      smoothProgressRef.current += (targetP - smoothProgressRef.current) * 0.095;
+      const p = smoothProgressRef.current;
+      const u = p * 3; // 0.00 .. 3.00 kontinu
+
+      // Sinkronkan cincin SVG luar & busur progres dengan p yang sama (zero React jitter)
+      if (outerRingGroupRef.current) {
+        outerRingGroupRef.current.setAttribute(
+          "transform",
+          `rotate(${(p * 300 + t * 4).toFixed(2)} 250 250)`
+        );
+      }
+      if (sweepArcRef.current) {
+        sweepArcRef.current.setAttribute(
+          "transform",
+          `rotate(${(p * 720 - t * 28).toFixed(2)} 250 250)`
+        );
+      }
+      if (innerProgressArcRef.current) {
+        innerProgressArcRef.current.setAttribute(
+          "stroke-dashoffset",
+          String((innerCirc * (1 - Math.max(0.05, p))).toFixed(2))
+        );
+      }
 
       const dpr = window.devicePixelRatio || 1;
-      const size = canvas.clientWidth || 320;
+      const size = canvas.clientWidth || 460;
       if (canvas.width !== Math.round(size * dpr) || canvas.height !== Math.round(size * dpr)) {
         canvas.width = Math.round(size * dpr);
         canvas.height = Math.round(size * dpr);
@@ -455,175 +588,175 @@ export default function LandingView({ onEnterApp, stats }) {
 
       const cx = size / 2;
       const cy = size / 2;
-      const R = size * 0.44;
+      const R = size * 0.46;
 
-      // Clip lingkaran dalam aperture dial
+      // Bobot kehadiran kontinu tiap fase (0..1)
+      const wClock = 1 - smoothstep(u / 0.85);
+      const wGrid = smoothstep((u - 0.2) / 0.65) * (1 - smoothstep((u - 1.2) / 0.65));
+      const wSphere = smoothstep((u - 1.15) / 0.7) * (1 - smoothstep((u - 2.15) / 0.65));
+      const wBars = smoothstep((u - 2.15) / 0.7);
+
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
       ctx.clip();
 
-      // Latar halus aperture
-      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      // Latar aperture terang halus + specular glass highlight (homage lensa animejs.com)
+      const bgGrad = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.08, cx, cy, R);
+      bgGrad.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+      bgGrad.addColorStop(1, "rgba(247, 245, 240, 0.88)");
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, size, size);
 
-      if (idx === 0) {
-        // ---- CHAPTER 0: CLOCKWORK CHRONOGRAPH (Homage 00:02) ----
+      // Kilau lengkung halus di kiri atas lensa
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 0.91, Math.PI * 1.08, Math.PI * 1.42);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+      ctx.lineWidth = R * 0.055;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // =====================================================================
+      // LAYER A: GEOMETRI KRONOGRAF (FADE & SCALE HALUS SAAT u: 0 -> 0.85)
+      // =====================================================================
+      if (wClock > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = wClock;
+        const scClock = 0.88 + 0.12 * wClock;
         const subDials = [
-          { x: cx - R * 0.42, y: cy + R * 0.06, color: "#9F1239", spd: 1.1 },
-          { x: cx + R * 0.42, y: cy + R * 0.06, color: "#1D4ED8", spd: -0.9 },
-          { x: cx, y: cy + R * 0.46, color: "#15803D", spd: 1.4 },
+          { x: cx - R * 0.43 * scClock, y: cy + R * 0.05 * scClock, color: "#9F1239", spd: 1.1 },
+          { x: cx + R * 0.43 * scClock, y: cy + R * 0.05 * scClock, color: "#1D4ED8", spd: -0.95 },
+          { x: cx, y: cy + R * 0.47 * scClock, color: "#15803D", spd: 1.35 },
         ];
+
         for (const sd of subDials) {
-          const sr = R * 0.24;
+          const sr = R * 0.24 * scClock;
           ctx.beginPath();
           ctx.arc(sd.x, sd.y, sr, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(28, 25, 23, 0.14)";
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(28, 25, 23, 0.13)";
+          ctx.lineWidth = 1.1;
           ctx.stroke();
 
-          for (let k = 0; k < 16; k++) {
-            const a = (k / 16) * Math.PI * 2;
+          for (let k = 0; k < 20; k++) {
+            const a = (k / 20) * Math.PI * 2;
             ctx.beginPath();
-            ctx.moveTo(sd.x + Math.cos(a) * (sr - 4), sd.y + Math.sin(a) * (sr - 4));
+            ctx.moveTo(sd.x + Math.cos(a) * (sr - 5), sd.y + Math.sin(a) * (sr - 5));
             ctx.lineTo(sd.x + Math.cos(a) * sr, sd.y + Math.sin(a) * sr);
-            ctx.strokeStyle = "rgba(180, 83, 9, 0.35)";
+            ctx.strokeStyle = "rgba(180, 83, 9, 0.34)";
+            ctx.lineWidth = 1;
             ctx.stroke();
           }
 
-          const handA = t * sd.spd + prog * Math.PI * 4;
+          const handA = t * sd.spd + p * Math.PI * 6;
           ctx.beginPath();
           ctx.moveTo(sd.x, sd.y);
-          ctx.lineTo(sd.x + Math.cos(handA) * (sr * 0.72), sd.y + Math.sin(handA) * (sr * 0.72));
+          ctx.lineTo(sd.x + Math.cos(handA) * (sr * 0.74), sd.y + Math.sin(handA) * (sr * 0.74));
           ctx.strokeStyle = sd.color;
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 2;
           ctx.lineCap = "round";
           ctx.stroke();
 
           ctx.beginPath();
-          ctx.arc(sd.x, sd.y, 2.5, 0, Math.PI * 2);
+          ctx.arc(sd.x, sd.y, 3, 0, Math.PI * 2);
           ctx.fillStyle = sd.color;
           ctx.fill();
         }
 
         // Jarum Utama Kronograf
-        const mainA1 = -Math.PI / 2 + prog * Math.PI * 6 + t * 0.5;
-        const mainA2 = -Math.PI / 2 + prog * Math.PI * 2.4 - t * 0.2;
+        const mainA1 = -Math.PI / 2 + p * Math.PI * 8 + t * 0.45;
+        const mainA2 = -Math.PI / 2 + p * Math.PI * 3.2 - t * 0.18;
+        const mainA3 = -Math.PI / 2 - p * Math.PI * 4.5 + t * 0.25;
+
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(mainA2) * (R * 0.56), cy + Math.sin(mainA2) * (R * 0.56));
-        ctx.strokeStyle = "#1C1917";
-        ctx.lineWidth = 3;
+        ctx.lineTo(cx + Math.cos(mainA3) * (R * 0.48 * scClock), cy + Math.sin(mainA3) * (R * 0.48 * scClock));
+        ctx.strokeStyle = "rgba(28, 25, 23, 0.35)";
+        ctx.lineWidth = 4;
         ctx.lineCap = "round";
         ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(mainA1) * (R * 0.82), cy + Math.sin(mainA1) * (R * 0.82));
-        ctx.strokeStyle = "#B45309";
-        ctx.lineWidth = 2;
+        ctx.lineTo(cx + Math.cos(mainA2) * (R * 0.64 * scClock), cy + Math.sin(mainA2) * (R * 0.64 * scClock));
+        ctx.strokeStyle = "#1C1917";
+        ctx.lineWidth = 3.2;
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(mainA1) * (R * 0.86 * scClock), cy + Math.sin(mainA1) * (R * 0.86 * scClock));
+        ctx.strokeStyle = "#B45309";
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
         ctx.fillStyle = "#B45309";
         ctx.fill();
-      } else if (idx === 1) {
-        // ---- CHAPTER 1: STAGGERING RADIAL DOT-MATRIX (Homage 00:03) ----
-        const grid = 13;
-        const half = (grid - 1) / 2;
-        const step = (R * 1.48) / grid;
+        ctx.restore();
+      }
 
-        for (let r = 0; r < grid; r++) {
-          for (let c = 0; c < grid; c++) {
-            const dx = c - half;
-            const dy = r - half;
-            const dist = Math.hypot(dx, dy);
-            if (dist > half + 0.35) continue;
+      // =====================================================================
+      // LAYER B: WIREFRAME 3D SPHERE (SMOOTH FADE u ~ 2)
+      // =====================================================================
+      const yaw = t * 0.48 + p * Math.PI * 4.2;
+      const pitch = 0.26 + Math.sin(t * 0.65) * 0.12 + (u - 2) * 0.15;
+      const rad3D = R * 0.82;
 
-            const wave = Math.sin(dist * 0.85 - t * 2.6 + prog * 12);
-            const dotR = Math.max(1.4, 3.2 + wave * 1.6);
-            const px = cx + dx * step;
-            const py = cy + dy * step;
-
-            ctx.beginPath();
-            ctx.arc(px, py, dotR, 0, Math.PI * 2);
-            if (dist < 2.6) ctx.fillStyle = "#15803D";
-            else if (dist < 4.5) ctx.fillStyle = "#1D4ED8";
-            else ctx.fillStyle = "#D97706";
-            ctx.globalAlpha = 0.35 + (wave + 1) * 0.3;
-            ctx.fill();
-          }
-        }
-        ctx.globalAlpha = 1;
-      } else if (idx === 2) {
-        // ---- CHAPTER 2: 3D WIREFRAME SPHERE + K-MEANS CLUSTERS (Homage 00:05 & 00:10) ----
-        const yaw = t * 0.55 + prog * Math.PI * 3;
-        const pitch = 0.28 + Math.sin(t * 0.7) * 0.14;
-        const rad = R * 0.78;
-
-        ctx.lineWidth = 0.9;
-        for (const lat of [-0.7, -0.35, 0, 0.35, 0.7]) {
+      if (wSphere > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = wSphere;
+        ctx.lineWidth = 0.95;
+        for (const lat of [-0.72, -0.36, 0, 0.36, 0.72]) {
           const rL = Math.cos(lat);
           const yL = Math.sin(lat);
           ctx.beginPath();
-          for (let s = 0; s <= 48; s++) {
-            const lon = (s / 48) * Math.PI * 2;
-            const p = project3D(rL * Math.cos(lon), yL, rL * Math.sin(lon), yaw, pitch, cx, cy, rad);
-            if (s === 0) ctx.moveTo(p.sx, p.sy);
-            else ctx.lineTo(p.sx, p.sy);
+          for (let s = 0; s <= 54; s++) {
+            const lon = (s / 54) * Math.PI * 2;
+            const pt = project3D(rL * Math.cos(lon), yL, rL * Math.sin(lon), yaw, pitch, cx, cy, rad3D);
+            if (s === 0) ctx.moveTo(pt.sx, pt.sy);
+            else ctx.lineTo(pt.sx, pt.sy);
           }
-          ctx.strokeStyle = lat === 0 ? "rgba(159, 18, 57, 0.35)" : "rgba(28, 25, 23, 0.11)";
+          ctx.strokeStyle = lat === 0 ? "rgba(159, 18, 57, 0.38)" : "rgba(28, 25, 23, 0.11)";
           ctx.stroke();
         }
 
-        const pts = CLUSTER_3D.nodes.map((n) => ({
-          ...n,
-          ...project3D(n.bx, n.by, n.bz, yaw, pitch, cx, cy, rad),
-        }));
-        pts.sort((a, b) => a.depth - b.depth);
-        for (const pt of pts) {
+        for (let m = 0; m < 4; m++) {
+          const lon = (m / 4) * Math.PI;
           ctx.beginPath();
-          ctx.arc(pt.sx, pt.sy, Math.max(1.3, pt.size * pt.persp), 0, Math.PI * 2);
-          ctx.fillStyle = pt.color;
-          ctx.globalAlpha = Math.max(0.28, Math.min(0.95, 0.58 + pt.depth * 0.3));
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-
-        const cPts = CLUSTER_3D.centers.map((c) => ({
-          ...c,
-          ...project3D(c.cx, c.cy, c.cz, yaw, pitch, cx, cy, rad),
-        }));
-        ctx.beginPath();
-        ctx.moveTo(cPts[0].sx, cPts[0].sy);
-        ctx.lineTo(cPts[1].sx, cPts[1].sy);
-        ctx.lineTo(cPts[2].sx, cPts[2].sy);
-        ctx.closePath();
-        ctx.strokeStyle = "rgba(159, 18, 57, 0.4)";
-        ctx.setLineDash([4, 4]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        for (const c of cPts) {
-          const s = 4.8;
-          ctx.strokeStyle = "#9F1239";
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(c.sx - s, c.sy - s);
-          ctx.lineTo(c.sx + s, c.sy + s);
-          ctx.moveTo(c.sx + s, c.sy - s);
-          ctx.lineTo(c.sx - s, c.sy + s);
+          for (let s = 0; s <= 48; s++) {
+            const lat = (s / 48) * Math.PI * 2;
+            const pt = project3D(
+              Math.cos(lat) * Math.cos(lon),
+              Math.sin(lat),
+              Math.cos(lat) * Math.sin(lon),
+              yaw,
+              pitch,
+              cx,
+              cy,
+              rad3D
+            );
+            if (s === 0) ctx.moveTo(pt.sx, pt.sy);
+            else ctx.lineTo(pt.sx, pt.sy);
+          }
+          ctx.strokeStyle = "rgba(28, 25, 23, 0.08)";
           ctx.stroke();
         }
-      } else {
-        // ---- CHAPTER 3: COORDINATE GRID + TOP-10 METRIC PILLARS (Homage 00:12–00:13) ----
-        const box = R * 1.18;
+        ctx.restore();
+      }
+
+      // =====================================================================
+      // LAYER C: COORDINATE GRID + METRIC BARS BACKDROP (SMOOTH FADE u ~ 3)
+      // =====================================================================
+      if (wBars > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = wBars;
+        const box = R * 1.24;
         const x0 = cx - box / 2;
         const y0 = cy - box / 2;
 
-        ctx.strokeStyle = "rgba(21, 128, 61, 0.22)";
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = "rgba(21, 128, 61, 0.24)";
+        ctx.lineWidth = 1.1;
         ctx.strokeRect(x0, y0, box, box);
 
         for (let g = 1; g < 4; g++) {
@@ -643,34 +776,146 @@ export default function LandingView({ onEnterApp, stats }) {
           { label: "MAP", vals: [0.73, 0.87, 1.0] },
           { label: "NDCG", vals: [0.59, 0.8, 0.89] },
         ];
-        const colors = ["#D95F02", "#7570B3", "#15803D"];
+        const barColors = ["#D95F02", "#7570B3", "#15803D"];
         const groupW = box / 3;
         groups.forEach((gr, gIdx) => {
-          const baseX = x0 + gIdx * groupW + 10;
-          const barW = (groupW - 26) / 3;
+          const baseX = x0 + gIdx * groupW + 14;
+          const barW = (groupW - 34) / 3;
           gr.vals.forEach((v, bIdx) => {
-            const pulse = 0.96 + Math.sin(t * 2 + gIdx + bIdx) * 0.04;
-            const bh = v * (box * 0.72) * pulse;
-            const bx = baseX + bIdx * (barW + 3);
-            const by = y0 + box - 18 - bh;
-            ctx.fillStyle = colors[bIdx];
+            const bh = v * (box * 0.72) * wBars;
+            const bx = baseX + bIdx * (barW + 4);
+            const by = y0 + box - 22 - bh;
+            ctx.fillStyle = barColors[bIdx];
+            ctx.globalAlpha = wBars * 0.22;
             ctx.beginPath();
-            ctx.roundRect(bx, by, barW, bh, [4, 4, 0, 0]);
+            ctx.roundRect(bx, by, barW, bh, [5, 5, 0, 0]);
             ctx.fill();
           });
 
+          ctx.globalAlpha = wBars;
           ctx.fillStyle = "#57534E";
-          ctx.font = "600 10px monospace";
+          ctx.font = "700 11px monospace";
           ctx.textAlign = "center";
-          ctx.fillText(gr.label, x0 + gIdx * groupW + groupW / 2, y0 + box - 5);
+          ctx.fillText(gr.label, x0 + gIdx * groupW + groupW / 2, y0 + box - 6);
         });
+        ctx.restore();
+      }
+
+      // =====================================================================
+      // LAYER D: 126 PARTIKEL PERSISTEN YANG BERTRANSFORMASI HALUS ANTAR BAB!
+      // =====================================================================
+      const drawList = MORPH_DATA.particles.map((pt) => {
+        const p0x = cx + pt.s0x * R;
+        const p0y = cy + pt.s0y * R;
+
+        const wave1 = Math.sin(pt.s1Dist * 0.85 - t * 2.5 + p * 14);
+        const p1x = cx + pt.s1x * R;
+        const p1y = cy + pt.s1y * R;
+
+        const proj = project3D(pt.bx, pt.by, pt.bz, yaw, pitch, cx, cy, rad3D);
+        const p2x = proj.sx;
+        const p2y = proj.sy;
+
+        const p3x = cx + pt.s3x * R;
+        const p3y = cy + pt.s3y * R;
+
+        let x, y, rDot, alpha, fill;
+
+        if (u <= 1) {
+          const m = smoothstep(u);
+          const swirl = Math.sin(m * Math.PI) * 18 * Math.sin(pt.phase + t);
+          x = lerp(p0x, p1x, m) + swirl * 0.4;
+          y = lerp(p0y, p1y, m) + swirl * 0.4;
+          rDot = lerp(1.6, Math.max(1.8, 3.6 + wave1 * 1.6), m);
+          alpha = lerp(0.5, 0.42 + (wave1 + 1) * 0.28, m);
+          fill = pt.color;
+        } else if (u <= 2) {
+          const m = smoothstep(u - 1);
+          x = lerp(p1x, p2x, m);
+          y = lerp(p1y, p2y, m);
+          const rGrid = Math.max(1.8, 3.6 + wave1 * 1.6);
+          const rSphere = Math.max(1.6, pt.size * proj.persp * 1.15);
+          rDot = lerp(rGrid, rSphere, m);
+          const aGrid = 0.42 + (wave1 + 1) * 0.28;
+          const aSphere = Math.max(0.28, Math.min(0.95, 0.6 + proj.depth * 0.3));
+          alpha = lerp(aGrid, aSphere, m);
+          fill = pt.color;
+        } else {
+          const m = smoothstep(u - 2);
+          x = lerp(p2x, p3x, m);
+          y = lerp(p2y, p3y, m);
+          const rSphere = Math.max(1.6, pt.size * proj.persp * 1.15);
+          rDot = lerp(rSphere, 3.4, m);
+          const aSphere = Math.max(0.28, Math.min(0.95, 0.6 + proj.depth * 0.3));
+          alpha = lerp(aSphere, 0.9, m);
+          fill = m > 0.5 ? pt.barColor : pt.color;
+        }
+
+        return { x, y, rDot, alpha, fill, depth: proj.depth };
+      });
+
+      if (wSphere > 0.1) {
+        drawList.sort((a, b) => a.depth - b.depth);
+      }
+
+      for (const d of drawList) {
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.rDot, 0, Math.PI * 2);
+        ctx.fillStyle = d.fill;
+        ctx.globalAlpha = d.alpha;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Segitiga & Centroid X Merah (muncul halus di Bab 03)
+      if (wSphere > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = wSphere;
+        const cPts = MORPH_DATA.centers3D.map((c) =>
+          project3D(c.cx, c.cy, c.cz, yaw, pitch, cx, cy, rad3D)
+        );
+        ctx.beginPath();
+        ctx.moveTo(cPts[0].sx, cPts[0].sy);
+        ctx.lineTo(cPts[1].sx, cPts[1].sy);
+        ctx.lineTo(cPts[2].sx, cPts[2].sy);
+        ctx.closePath();
+        ctx.strokeStyle = "rgba(159, 18, 57, 0.48)";
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        for (const c of cPts) {
+          const s = 5.6;
+          ctx.strokeStyle = "#9F1239";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(c.sx - s, c.sy - s);
+          ctx.lineTo(c.sx + s, c.sy + s);
+          ctx.moveTo(c.sx + s, c.sy - s);
+          ctx.lineTo(c.sx - s, c.sy + s);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Ring indikator halus saat Dot-Matrix aktif (u ~ 1)
+      if (wGrid > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = wGrid * 0.25;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * (0.3 + ((t * 0.25) % 0.65)), 0, Math.PI * 2);
+        ctx.strokeStyle = "#1D4ED8";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.restore();
-      rafId = requestAnimationFrame(renderAperture);
+      rafId = requestAnimationFrame(renderMorphStage);
     };
 
-    rafId = requestAnimationFrame(renderAperture);
+    rafId = requestAnimationFrame(renderMorphStage);
     return () => cancelAnimationFrame(rafId);
   }, []);
 
@@ -706,17 +951,15 @@ export default function LandingView({ onEnterApp, stats }) {
     return () => io.disconnect();
   }, []);
 
-  // Lompat ke bab tertentu saat mengklik tombol scrubber
   const scrollToStageChapter = (index) => {
     if (!stageTrackRef.current) return;
     const rect = stageTrackRef.current.getBoundingClientRect();
     const top = window.scrollY + rect.top;
     const scrollable = Math.max(1, rect.height - window.innerHeight);
-    const targetY = top + ((index + 0.15) / STAGE_CHAPTERS.length) * scrollable;
+    const targetY = top + (index / (STAGE_CHAPTERS.length - 1)) * scrollable;
     window.scrollTo({ top: targetY, behavior: "smooth" });
   };
 
-  // Drag 3D Hero Pipeline
   const onHeroDown = (e) => {
     heroEngineRef.current.dragging = true;
     heroEngineRef.current.lastX = e.clientX;
@@ -736,14 +979,13 @@ export default function LandingView({ onEnterApp, stats }) {
     heroEngineRef.current.dragging = false;
   };
 
-  const ringRotateDeg = stageProgress * 220;
-  const activeScrubTick = Math.round(stageProgress * (SCRUB_TICKS.length - 1));
+  const innerCirc = 2 * Math.PI * 196;
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] selection:bg-[#9F1239] selection:text-white">
-      {/* Light Topbar Konsisten dengan Workspace Utama */}
+      {/* Topbar Terang Konsisten dengan Workspace Utama */}
       <header className="fixed top-0 inset-x-0 z-40 bg-[#FAF9F6]/85 backdrop-blur-md border-b border-stone-200/80">
-        <div className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 h-[60px] flex items-center justify-between gap-4">
+        <div className="w-full max-w-[1440px] mx-auto px-5 sm:px-10 h-[60px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <BrandLogo size={34} className="shrink-0 rounded-xl shadow-sm" />
             <div>
@@ -756,7 +998,7 @@ export default function LandingView({ onEnterApp, stats }) {
             </div>
           </div>
 
-          <nav aria-label="Navigasi beranda" className="hidden md:flex items-center gap-6 text-xs font-mono">
+          <nav aria-label="Navigasi beranda" className="hidden md:flex items-center gap-7 text-xs font-mono">
             {NAV_ITEMS.map((item) => (
               <a
                 key={item.id}
@@ -790,13 +1032,13 @@ export default function LandingView({ onEnterApp, stats }) {
         <section
           id="sec-hero"
           ref={heroWrapRef}
-          className="min-h-[calc(100vh-60px)] w-full max-w-[1280px] mx-auto px-5 sm:px-8 py-7 flex flex-col justify-center items-center text-center"
+          className="min-h-[calc(100vh-60px)] w-full max-w-[1320px] mx-auto px-5 sm:px-10 py-6 flex flex-col justify-center items-center text-center"
         >
           <p className="hero-in opacity-0 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9F1239]">
             Sistem Temu Kembali Informasi • Kelompok 8 UNESA
           </p>
 
-          <h1 className="hero-in opacity-0 mt-3 text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.15] text-[#1C1917] max-w-3xl">
+          <h1 className="hero-in opacity-0 mt-2.5 text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.14] text-[#1C1917] max-w-3xl">
             Komparasi Pemeringkatan{" "}
             <span className="text-[#9F1239]">TF-IDF vs Okapi BM25</span>
           </h1>
@@ -824,15 +1066,15 @@ export default function LandingView({ onEnterApp, stats }) {
             </a>
           </div>
 
-          {/* 3D Technical Wireframe Pipeline (Borderless Light Blueprint) */}
-          <div className="hero-in opacity-0 w-full max-w-[820px] mt-4 relative">
+          {/* 3D Technical Wireframe Pipeline (Scroll-Reactive & Draggable 360°) */}
+          <div className="hero-in opacity-0 w-full max-w-[880px] mt-4 relative">
             <canvas
               ref={heroCanvasRef}
               onPointerDown={onHeroDown}
               onPointerMove={onHeroMove}
               onPointerUp={onHeroUp}
               onPointerLeave={onHeroUp}
-              className="w-full h-[230px] sm:h-[275px] block cursor-grab active:cursor-grabbing touch-none"
+              className="w-full h-[240px] sm:h-[300px] block cursor-grab active:cursor-grabbing touch-none"
             />
             <div className="pointer-events-none flex flex-wrap items-center justify-center gap-5 text-[11px] font-mono text-[#57534E] -mt-1">
               <span className="inline-flex items-center gap-1.5">
@@ -850,164 +1092,231 @@ export default function LandingView({ onEnterApp, stats }) {
         </section>
 
         {/* =================================================================== */}
-        {/* SECTION 2: STICKY SCROLL-DRIVEN KINETIC DIAL STAGE (ANIMEJS HOMAGE) */}
+        {/* SECTION 2: STICKY SCROLL-DRIVEN KINETIC DIAL STAGE                  */}
+        {/* Proporsi & Komposisi Diagonal Persis animejs.com:                   */}
+        {/* Kiri-Atas (3 col) | Tengah Dial Besar 76vh (6 col) | Kanan-Bawah (3)*/}
         {/* =================================================================== */}
         <section
           id="sec-stage"
           ref={stageTrackRef}
-          className="relative h-[380vh] border-t border-stone-200/80"
+          className="relative h-[440vh] border-t border-stone-200/80"
         >
-          <div className="sticky top-[60px] h-[calc(100vh-60px)] w-full max-w-[1320px] mx-auto px-5 sm:px-8 flex items-center">
-            <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-              {/* Kolom Kiri: Judul & Penjelasan Bab Aktif */}
-              <div ref={stageTextRef} className="lg:col-span-4 space-y-4">
+          <div className="sticky top-[60px] h-[calc(100vh-60px)] w-full max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 flex items-center">
+            <div className="w-full h-full py-6 lg:py-10 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
+              {/* KIRI-ATAS: Judul Display & Penjelasan Bab (Persis animejs.com) */}
+              <div
+                ref={stageTextRef}
+                className="lg:col-span-3 lg:self-start lg:pt-[7vh] space-y-3.5 max-w-[310px]"
+              >
                 <span
-                  className="st-in inline-block font-mono text-[11px] font-bold uppercase tracking-widest"
+                  className="st-in inline-block font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]"
                   style={{ color: activeChapter.accent }}
                 >
                   BAB {activeChapter.num} / 04
                 </span>
 
-                <h2 className="st-in text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.18]">
+                <h2 className="st-in text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-[1.08]">
                   <span style={{ color: activeChapter.accent }}>{activeChapter.titleTop}</span>
-                  <span className="block text-[#1C1917]">{activeChapter.titleBottom}</span>
+                  <span className="block text-[#1C1917] mt-0.5">{activeChapter.titleBottom}</span>
                 </h2>
 
-                <p className="st-in text-sm sm:text-[15px] text-[#57534E] leading-[1.68]">
+                <p className="st-in text-[13.5px] sm:text-[14.5px] text-[#57534E] leading-[1.6]">
                   {activeChapter.desc}
                 </p>
 
-                <div className="st-in w-24 h-px bg-stone-300" />
+                <div className="st-in w-full max-w-[230px] h-px bg-stone-300/90" />
 
-                <ul className="st-in space-y-2 font-mono text-xs text-[#57534E]">
+                <ul className="st-in space-y-1.5 font-mono text-[11px] tracking-[0.03em] text-[#57534E]">
                   {activeChapter.bullets.map((bText) => (
-                    <li key={bText} className="flex items-center gap-2">
-                      <span style={{ color: activeChapter.accent }} className="font-bold">
+                    <li key={bText} className="flex items-start gap-2">
+                      <span style={{ color: activeChapter.accent }} className="font-bold leading-4">
                         →
                       </span>
-                      <span>{bText}</span>
+                      <span className="leading-4">{bText}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              {/* Kolom Tengah: Persistent Centered Kinetic Dial + Morphing 3D/2D Aperture */}
-              <div className="lg:col-span-5 flex items-center justify-center">
-                <div className="relative w-[300px] h-[300px] sm:w-[390px] sm:h-[390px] flex items-center justify-center">
-                  {/* Outer Multi-Arc Precision SVG Ring (Berputar halus mengikuti scroll) */}
+              {/* TENGAH: GIANT PERSISTENT KINETIC DIAL (~76vh, Persis animejs.com) */}
+              <div className="lg:col-span-6 flex items-center justify-center">
+                <div
+                  className="relative flex items-center justify-center"
+                  style={{
+                    width: "clamp(290px, min(76vh, 46vw), 580px)",
+                    height: "clamp(290px, min(76vh, 46vw), 580px)",
+                  }}
+                >
+                  {/* Outer Multi-Arc Precision SVG Ring (144 Ticks + 4 Color Arcs + Sweep) */}
                   <svg
                     ref={stageDialRef}
-                    viewBox="0 0 400 400"
+                    viewBox="0 0 500 500"
                     className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
                   >
-                    <g transform={`rotate(${ringRotateDeg} 200 200)`}>
+                    {/* Subtle Outer Bezel Track */}
+                    <circle
+                      cx="250"
+                      cy="250"
+                      r="242"
+                      fill="none"
+                      stroke="rgba(28, 25, 23, 0.08)"
+                      strokeWidth="12"
+                    />
+                    <circle
+                      cx="250"
+                      cy="250"
+                      r="248"
+                      fill="none"
+                      stroke="rgba(28, 25, 23, 0.10)"
+                      strokeWidth="1"
+                    />
+                    <circle
+                      cx="250"
+                      cy="250"
+                      r="235"
+                      fill="none"
+                      stroke="rgba(28, 25, 23, 0.08)"
+                      strokeWidth="1"
+                    />
+
+                    {/* 4 Segmen Busur Warna Luar (Berputar 60fps via ref) */}
+                    <g ref={outerRingGroupRef}>
                       <circle
-                        cx="200"
-                        cy="200"
-                        r="190"
+                        cx="250"
+                        cy="250"
+                        r="242"
                         fill="none"
-                        stroke="#B45309"
-                        strokeWidth="4.5"
+                        stroke="#D97706"
+                        strokeWidth="6.5"
                         strokeLinecap="round"
-                        strokeDasharray="240 960"
+                        strokeDasharray="315 1205"
                         strokeDashoffset="0"
-                        strokeOpacity="0.85"
+                        strokeOpacity="0.92"
                       />
                       <circle
-                        cx="200"
-                        cy="200"
-                        r="190"
+                        cx="250"
+                        cy="250"
+                        r="242"
                         fill="none"
                         stroke="#1D4ED8"
-                        strokeWidth="4.5"
+                        strokeWidth="6.5"
                         strokeLinecap="round"
-                        strokeDasharray="240 960"
-                        strokeDashoffset="-300"
-                        strokeOpacity="0.85"
+                        strokeDasharray="315 1205"
+                        strokeDashoffset="-380"
+                        strokeOpacity="0.88"
                       />
                       <circle
-                        cx="200"
-                        cy="200"
-                        r="190"
+                        cx="250"
+                        cy="250"
+                        r="242"
                         fill="none"
                         stroke="#9F1239"
-                        strokeWidth="4.5"
+                        strokeWidth="6.5"
                         strokeLinecap="round"
-                        strokeDasharray="240 960"
-                        strokeDashoffset="-600"
-                        strokeOpacity="0.9"
+                        strokeDasharray="315 1205"
+                        strokeDashoffset="-760"
+                        strokeOpacity="0.92"
                       />
                       <circle
-                        cx="200"
-                        cy="200"
-                        r="190"
+                        cx="250"
+                        cy="250"
+                        r="242"
                         fill="none"
                         stroke="#15803D"
-                        strokeWidth="4.5"
+                        strokeWidth="6.5"
                         strokeLinecap="round"
-                        strokeDasharray="240 960"
-                        strokeDashoffset="-900"
-                        strokeOpacity="0.85"
+                        strokeDasharray="315 1205"
+                        strokeDashoffset="-1140"
+                        strokeOpacity="0.88"
                       />
                     </g>
 
-                    {/* 72 Radial Precision Ticks */}
+                    {/* 144 Radial Precision Ticks (Rapat & Presisi seperti animejs.com) */}
                     {DIAL_TICKS.map((i) => {
-                      const ang = (i / 72) * Math.PI * 2 - Math.PI / 2;
-                      const isMajor = i % 6 === 0;
-                      const r1 = isMajor ? 168 : 173;
-                      const r2 = 181;
+                      const ang = (i / 144) * Math.PI * 2 - Math.PI / 2;
+                      const isMajor = i % 12 === 0;
+                      const isMid = i % 6 === 0;
+                      const r1 = isMajor ? 206 : isMid ? 211 : 215;
+                      const r2 = 229;
                       return (
                         <line
                           key={i}
-                          x1={200 + Math.cos(ang) * r1}
-                          y1={200 + Math.sin(ang) * r1}
-                          x2={200 + Math.cos(ang) * r2}
-                          y2={200 + Math.sin(ang) * r2}
+                          x1={250 + Math.cos(ang) * r1}
+                          y1={250 + Math.sin(ang) * r1}
+                          x2={250 + Math.cos(ang) * r2}
+                          y2={250 + Math.sin(ang) * r2}
                           stroke={isMajor ? activeChapter.accent : "#78716C"}
-                          strokeOpacity={isMajor ? 0.65 : 0.24}
-                          strokeWidth={isMajor ? 1.6 : 0.9}
+                          strokeOpacity={isMajor ? 0.72 : isMid ? 0.42 : 0.24}
+                          strokeWidth={isMajor ? 1.8 : 0.95}
                           className="k-tick"
                         />
                       );
                     })}
 
-                    {/* Cincin Progres Scroll Dalam */}
+                    {/* Cincin Dalam + Busur Progres Scroll Aktif */}
                     <circle
-                      cx="200"
-                      cy="200"
-                      r="160"
+                      cx="250"
+                      cy="250"
+                      r="196"
                       fill="none"
-                      stroke="rgba(28, 25, 23, 0.08)"
-                      strokeWidth="2"
+                      stroke="rgba(28, 25, 23, 0.10)"
+                      strokeWidth="1.8"
                     />
                     <circle
-                      cx="200"
-                      cy="200"
-                      r="160"
+                      ref={innerProgressArcRef}
+                      cx="250"
+                      cy="250"
+                      r="196"
                       fill="none"
                       stroke={activeChapter.accent}
-                      strokeWidth="2.5"
+                      strokeWidth="3"
                       strokeLinecap="round"
-                      strokeDasharray={2 * Math.PI * 160}
-                      strokeDashoffset={2 * Math.PI * 160 * (1 - Math.max(0.06, stageProgress))}
-                      transform="rotate(-90 200 200)"
+                      strokeDasharray={innerCirc}
+                      strokeDashoffset={innerCirc * 0.95}
+                      transform="rotate(-90 250 250)"
                     />
+
+                    {/* Busur Sapuan Ganda Aktif */}
+                    <g ref={sweepArcRef}>
+                      <circle
+                        cx="250"
+                        cy="250"
+                        r="186"
+                        fill="none"
+                        stroke={activeChapter.accent}
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeDasharray="125 1100"
+                        strokeOpacity="0.65"
+                      />
+                      <circle
+                        cx="250"
+                        cy="250"
+                        r="178"
+                        fill="none"
+                        stroke={activeChapter.accent}
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                        strokeDasharray="85 1100"
+                        strokeDashoffset="-15"
+                        strokeOpacity="0.35"
+                      />
+                    </g>
                   </svg>
 
-                  {/* Aperture Canvas 60fps di dalam cincin */}
+                  {/* Aperture Canvas 60fps yang mengisi ~77% diameter dial */}
                   <canvas
                     ref={stageCanvasRef}
-                    className="w-[240px] h-[240px] sm:w-[310px] sm:h-[310px] rounded-full"
+                    className="w-[77%] h-[77%] rounded-full"
                   />
                 </div>
               </div>
 
-              {/* Kolom Kanan: Floating Code Card + Live Tick Scrubber (Homage 00:02–00:14) */}
-              <div className="lg:col-span-3 space-y-3">
+              {/* KANAN-BAWAH: Floating Code Card + Sleek 48-Tick Scrubber (Persis animejs.com) */}
+              <div className="lg:col-span-3 lg:self-end lg:pb-[7vh] space-y-2.5 max-w-[300px] lg:ml-auto w-full">
                 <div
                   ref={stageCodeRef}
-                  className="rounded-2xl bg-white/95 border border-stone-200/90 p-4 shadow-sm font-mono text-[11.5px] leading-relaxed"
+                  className="rounded-xl bg-white/95 border border-stone-200/90 px-4 py-3.5 shadow-sm font-mono text-[11.5px] leading-[1.65]"
                 >
                   {activeChapter.codeLines.map((line, i) => (
                     <div key={i} className={`whitespace-pre ${line.cls}`}>
@@ -1016,36 +1325,40 @@ export default function LandingView({ onEnterApp, stats }) {
                   ))}
                 </div>
 
-                {/* Live Scroll Tick Scrubber Bar */}
-                <div className="rounded-xl bg-white/95 border border-stone-200/90 px-3 py-2.5 shadow-sm space-y-2">
-                  <div className="flex items-center justify-between gap-[2px] h-4">
+                {/* Live 48-Tick Scrubber Bar + Navigasi Bab Halus */}
+                <div className="rounded-xl bg-white/95 border border-stone-200/90 px-3.5 py-2.5 shadow-sm space-y-2">
+                  <div className="flex items-center justify-between gap-[1.5px] h-4">
                     {SCRUB_TICKS.map((tk) => {
                       const isPlayhead = tk === activeScrubTick;
+                      const isMajor = tk % 12 === 0;
                       const isPassed = tk < activeScrubTick;
                       return (
                         <span
                           key={tk}
-                          className={`block rounded-full transition-all duration-150 ${
+                          className={`block rounded-full transition-all duration-100 ${
                             isPlayhead
                               ? "w-[3px] h-4 bg-[#9F1239]"
-                              : isPassed
-                                ? "w-[1.5px] h-2.5 bg-stone-500"
-                                : "w-[1.5px] h-2 bg-stone-200"
+                              : isMajor
+                                ? "w-[1.5px] h-3 bg-stone-400"
+                                : isPassed
+                                  ? "w-[1px] h-2 bg-stone-500/80"
+                                  : "w-[1px] h-2 bg-stone-300/80"
                           }`}
                         />
                       );
                     })}
                   </div>
+
                   <div className="grid grid-cols-4 gap-1">
                     {STAGE_CHAPTERS.map((ch, i) => (
                       <button
                         key={ch.id}
                         type="button"
                         onClick={() => scrollToStageChapter(i)}
-                        className={`py-1 rounded-md font-mono text-[10px] font-bold transition ${
+                        className={`py-0.5 rounded-md font-mono text-[10px] font-bold transition ${
                           i === stageIdx
-                            ? "bg-[#9F1239] text-white"
-                            : "text-stone-500 hover:bg-stone-100 hover:text-[#1C1917]"
+                            ? "bg-[#9F1239]/10 text-[#9F1239]"
+                            : "text-stone-400 hover:bg-stone-100 hover:text-[#1C1917]"
                         }`}
                       >
                         {ch.num}
@@ -1059,12 +1372,12 @@ export default function LandingView({ onEnterApp, stats }) {
         </section>
 
         {/* =================================================================== */}
-        {/* SECTION 3: ARSITEKTUR MODULAR + KOMPOSISI KORPUS (HOMAGE 00:16)     */}
+        {/* SECTION 3: ARSITEKTUR MODULAR + KOMPOSISI KORPUS                    */}
         {/* =================================================================== */}
         <section
           id="sec-modules"
           ref={modulesRef}
-          className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-16 border-t border-stone-200/80 space-y-10"
+          className="w-full max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 py-16 border-t border-stone-200/80 space-y-10"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-7 space-y-3">
@@ -1080,7 +1393,6 @@ export default function LandingView({ onEnterApp, stats }) {
               </p>
             </div>
 
-            {/* Corpus Composition Bar (Homage 00:16 Bundle Size Bar) */}
             <div className="lg:col-span-5 sec-reveal opacity-0 rounded-2xl bg-white border border-stone-200/90 p-4 shadow-sm space-y-2.5">
               <div className="flex items-center justify-between text-xs font-mono">
                 <span className="font-semibold text-[#1C1917]">Komposisi Korpus Aktif</span>
@@ -1164,15 +1476,14 @@ export default function LandingView({ onEnterApp, stats }) {
         </section>
 
         {/* =================================================================== */}
-        {/* SECTION 4: CLOSING LAUNCHPAD CARD (HOMAGE 00:24) + TIM KELOMPOK 8   */}
+        {/* SECTION 4: CLOSING LAUNCHPAD CARD + TIM KELOMPOK 8                  */}
         {/* =================================================================== */}
         <section
           id="sec-start"
           ref={startRef}
-          className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-14 border-t border-stone-200/80"
+          className="w-full max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 py-14 border-t border-stone-200/80"
         >
           <div className="sec-reveal opacity-0 relative overflow-hidden rounded-3xl bg-white border border-stone-200/90 p-7 sm:p-10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-            {/* Vertical Spectrum Accent Strip (Homage 00:24) */}
             <div className="hidden sm:block absolute right-0 top-0 bottom-0 w-2 bg-gradient-to-b from-[#9F1239] via-[#D97706] via-[#15803D] to-[#1D4ED8]" />
 
             <div className="space-y-4 max-w-2xl">
@@ -1230,7 +1541,7 @@ export default function LandingView({ onEnterApp, stats }) {
       </main>
 
       <footer className="border-t border-stone-200/80 py-5">
-        <div className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-stone-500">
+        <div className="w-full max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-stone-500">
           <span>STKI Kelompok 8 • S1 Pendidikan Teknologi Informasi, Universitas Negeri Surabaya</span>
           <span>TF-IDF + Cosine vs Okapi BM25 • 3.291 Profil</span>
         </div>
