@@ -506,7 +506,6 @@ export default function HomePage() {
               </p>
             </div>
           </button>
-          </div>
 
           {/* Segmented Pill Navigation */}
           <nav
