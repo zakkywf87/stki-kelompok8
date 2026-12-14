@@ -89,7 +89,7 @@ export default function DiagnosticCharts({ data }) {
   const lengthHistogram = data?.lengthHistogram || [];
   const docStats = data?.docLengthStats || null;
 
-  // Tunda animasi ECharts hingga panel masuk viewport dan stabil (220ms) agar menggambar perlahan dari kosong
+  // Tunda pengisian data hingga panel benar-benar masuk viewport (42%) dan stabil (220ms)
   useEffect(() => {
     const elK = kmeansElRef.current;
     const elH = histElRef.current;
@@ -110,7 +110,7 @@ export default function DiagnosticCharts({ data }) {
           }
         }
       },
-      { threshold: 0.28 }
+      { threshold: 0.42 }
     );
 
     if (elK) io.observe(elK);
@@ -129,10 +129,10 @@ export default function DiagnosticCharts({ data }) {
     return totalN > 0 ? Number((totalTok / totalN).toFixed(2)) : 21.27;
   }, [docStats, lengthHistogram]);
 
-  // 1. ECharts: Evaluasi Klaster Optimal K-Means (Elbow WCSS & Silhouette Score)
+  // 1. ECharts: Evaluasi Klaster Optimal K-Means (Stage Sumbu Kosong -> Cascade legendSelect)
   useEffect(() => {
     const el = kmeansElRef.current;
-    if (!el || !kmeansEval.length || !kmeansInView) return;
+    if (!el || !kmeansEval.length) return;
 
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     kmeansInstRef.current = chart;
@@ -259,6 +259,10 @@ export default function DiagnosticCharts({ data }) {
         itemHeight: 9,
         itemGap: 14,
         textStyle: { color: "#1C1917", fontSize: 11, fontWeight: 600 },
+        selected: {
+          "WCSS / Inertia": false,
+          "Silhouette Score": false,
+        },
       },
       tooltip: {
         trigger: "axis",
@@ -393,17 +397,38 @@ export default function DiagnosticCharts({ data }) {
       series: isDual ? [inertiaSeries, silhouetteSeries] : isElbow ? [inertiaSeries] : [silhouetteSeries],
     };
 
-    chart.clear();
     chart.setOption(option, true);
+
+    const revealTimers = [];
+    if (kmeansInView) {
+      const seq = isDual
+        ? ["WCSS / Inertia", "Silhouette Score"]
+        : isElbow
+          ? ["WCSS / Inertia"]
+          : ["Silhouette Score"];
+      seq.forEach((seriesName, idx) => {
+        revealTimers.push(
+          setTimeout(() => {
+            if (!chart.isDisposed()) {
+              chart.dispatchAction({ type: "legendSelect", name: seriesName });
+            }
+          }, 90 + idx * 420)
+        );
+      });
+    }
+
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      revealTimers.forEach(clearTimeout);
+    };
   }, [kmeansEval, kmeansMode, kmeansInView]);
 
-  // 2. ECharts: Distribusi Panjang Dokumen (Toggle Histogram | Boxplot per Kategori)
+  // 2. ECharts: Distribusi Panjang Dokumen (Stage Sumbu Kosong -> Tumbuh Bertahap dari 0)
   useEffect(() => {
     const el = histElRef.current;
-    if (!el || !lengthHistogram.length || !histInView) return;
+    if (!el || !lengthHistogram.length) return;
 
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     histInstRef.current = chart;
@@ -570,11 +595,39 @@ export default function DiagnosticCharts({ data }) {
         ],
       };
 
-      chart.clear();
-      chart.setOption(option, true);
+      const emptyBoxOption = {
+        ...option,
+        series: [
+          { ...option.series[0], data: [] },
+          { ...option.series[1], data: [] },
+        ],
+      };
+      chart.setOption(emptyBoxOption, true);
+
+      const boxTimers = [];
+      if (histInView) {
+        boxTimers.push(
+          setTimeout(() => {
+            if (!chart.isDisposed()) {
+              chart.setOption({ series: [option.series[0]] });
+            }
+          }, 80)
+        );
+        boxTimers.push(
+          setTimeout(() => {
+            if (!chart.isDisposed()) {
+              chart.setOption({ series: [option.series[0], option.series[1]] });
+            }
+          }, 720)
+        );
+      }
+
       const ro = new ResizeObserver(() => chart.resize());
       ro.observe(el);
-      return () => ro.disconnect();
+      return () => {
+        ro.disconnect();
+        boxTimers.forEach(clearTimeout);
+      };
     }
 
     // Mode default: Histogram Distribusi Panjang Dokumen (7..70 token)
@@ -735,11 +788,57 @@ export default function DiagnosticCharts({ data }) {
       ],
     };
 
-    chart.clear();
-    chart.setOption(option, true);
+    const zeroSeries = {
+      ...option.series[0],
+      label: { ...option.series[0].label, show: false },
+      data: lengthHistogram.map((d) => ({
+        value: 0,
+        itemStyle: {
+          color: HIST_COLORS[d.category] || "#4E79A7",
+          borderColor: "#1C1917",
+          borderWidth: 0.7,
+          borderRadius: [4, 4, 0, 0],
+        },
+      })),
+    };
+
+    chart.setOption(
+      {
+        ...option,
+        animationDurationUpdate: 1350,
+        animationEasingUpdate: "cubicOut",
+        animationDelayUpdate: (idx) => idx * 95,
+        series: [zeroSeries],
+      },
+      true
+    );
+
+    const histTimers = [];
+    if (histInView) {
+      histTimers.push(
+        setTimeout(() => {
+          if (!chart.isDisposed()) {
+            chart.setOption({
+              series: [
+                {
+                  ...option.series[0],
+                  animationDurationUpdate: 1350,
+                  animationEasingUpdate: "cubicOut",
+                  animationDelayUpdate: (idx) => idx * 95,
+                },
+              ],
+            });
+          }
+        }, 90)
+      );
+    }
+
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      histTimers.forEach(clearTimeout);
+    };
   }, [lengthHistogram, distMode, histInView]);
 
   // Cleanup saat unmount
