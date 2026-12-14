@@ -94,9 +94,9 @@ const CHAPTERS = [
 function generateClusterParticles() {
   const nodes = [];
   const centers = [
-    { cid: 1, color: "#34D399", cx: -0.62, cy: 0.26, cz: 0.24 }, // Loyal
-    { cid: 2, color: "#60A5FA", cx: 0.56, cy: 0.34, cz: -0.2 }, // Reguler
-    { cid: 3, color: "#FB923C", cx: 0.04, cy: -0.62, cz: 0.14 }, // Berisiko
+    { cid: 1, color: "#15803D", cx: -0.62, cy: 0.26, cz: 0.24 }, // Loyal
+    { cid: 2, color: "#1D4ED8", cx: 0.56, cy: 0.34, cz: -0.2 }, // Reguler
+    { cid: 3, color: "#D97706", cx: 0.04, cy: -0.62, cz: 0.14 }, // Berisiko
   ];
   let seed = 88;
   const rand = () => {
@@ -114,7 +114,7 @@ function generateClusterParticles() {
         bx: c.cx + r * Math.sin(v) * Math.cos(u),
         by: c.cy + r * Math.sin(v) * Math.sin(u),
         bz: c.cz + r * Math.cos(v),
-        size: 1.8 + rand() * 2.3,
+        size: 1.9 + rand() * 2.3,
         phase: rand() * Math.PI * 2,
       });
     }
@@ -205,10 +205,10 @@ export default function LandingView({ onEnterApp, stats }) {
       const items = heroTextRef.current.querySelectorAll(".hero-stagger");
       const textAnim = anime({
         targets: items,
-        translateY: [24, 0],
+        translateY: [22, 0],
         opacity: [0, 1],
-        delay: anime.stagger(85, { start: 80 }),
-        duration: 820,
+        delay: anime.stagger(80, { start: 60 }),
+        duration: 780,
         easing: "easeOutExpo",
       });
       cleanups.push(() => textAnim.pause());
@@ -217,8 +217,8 @@ export default function LandingView({ onEnterApp, stats }) {
     const sphereEntry = anime({
       targets: sphereRef.current,
       reveal: [0.08, 1],
-      duration: 1350,
-      easing: "easeOutElastic(1, .7)",
+      duration: 1300,
+      easing: "easeOutElastic(1, .72)",
     });
     cleanups.push(() => sphereEntry.pause());
 
@@ -234,8 +234,8 @@ export default function LandingView({ onEnterApp, stats }) {
         if (!st.dragging) st.yaw += 0.0045;
 
         const dpr = window.devicePixelRatio || 1;
-        const w = canvas.clientWidth || 620;
-        const h = canvas.clientHeight || 480;
+        const w = canvas.clientWidth || 600;
+        const h = canvas.clientHeight || 440;
         if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
           canvas.width = Math.round(w * dpr);
           canvas.height = Math.round(h * dpr);
@@ -246,33 +246,33 @@ export default function LandingView({ onEnterApp, stats }) {
 
         const cx = w / 2;
         const cy = h / 2;
-        const radius = Math.min(w, h) * 0.38 * st.reveal;
+        const radius = Math.min(w, h) * 0.37 * st.reveal;
 
-        // Ambient glow halus tanpa kotak
+        // Ambient glow terang halus tanpa kotak
         const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.48);
-        glow.addColorStop(0, "rgba(244, 63, 94, 0.16)");
-        glow.addColorStop(0.55, "rgba(159, 18, 57, 0.05)");
-        glow.addColorStop(1, "rgba(20, 18, 18, 0)");
+        glow.addColorStop(0, "rgba(159, 18, 57, 0.09)");
+        glow.addColorStop(0.55, "rgba(217, 119, 6, 0.04)");
+        glow.addColorStop(1, "rgba(250, 249, 246, 0)");
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, w, h);
 
         const yaw = st.yaw + st.hoverYaw;
         const pitch = st.pitch + st.hoverPitch + Math.sin(t * 0.7) * 0.05;
 
-        // Cincin Presisi Luar (gaya dial animejs.com)
+        // Cincin Presisi Luar (72 tick)
         ctx.save();
         ctx.translate(cx, cy);
-        const outerR = Math.min(w, h) * 0.45 * st.reveal;
+        const outerR = Math.min(w, h) * 0.44 * st.reveal;
         for (let i = 0; i < 72; i++) {
-          const ang = (i / 72) * Math.PI * 2 + t * 0.15;
+          const ang = (i / 72) * Math.PI * 2 + t * 0.14;
           const isMajor = i % 6 === 0;
           const r1 = outerR - (isMajor ? 10 : 5);
           const r2 = outerR;
           ctx.beginPath();
           ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
           ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
-          ctx.strokeStyle = isMajor ? "rgba(251, 113, 133, 0.42)" : "rgba(255, 255, 255, 0.10)";
-          ctx.lineWidth = isMajor ? 1.4 : 0.9;
+          ctx.strokeStyle = isMajor ? "rgba(159, 18, 57, 0.45)" : "rgba(28, 25, 23, 0.14)";
+          ctx.lineWidth = isMajor ? 1.5 : 0.9;
           ctx.stroke();
         }
         ctx.restore();
@@ -289,7 +289,7 @@ export default function LandingView({ onEnterApp, stats }) {
             if (s === 0) ctx.moveTo(p.sx, p.sy);
             else ctx.lineTo(p.sx, p.sy);
           }
-          ctx.strokeStyle = lat === 0 ? "rgba(251, 113, 133, 0.28)" : "rgba(255, 255, 255, 0.07)";
+          ctx.strokeStyle = lat === 0 ? "rgba(159, 18, 57, 0.28)" : "rgba(28, 25, 23, 0.09)";
           ctx.stroke();
         }
 
@@ -302,11 +302,11 @@ export default function LandingView({ onEnterApp, stats }) {
             if (s === 0) ctx.moveTo(p.sx, p.sy);
             else ctx.lineTo(p.sx, p.sy);
           }
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+          ctx.strokeStyle = "rgba(28, 25, 23, 0.08)";
           ctx.stroke();
         }
 
-        // Cincin Orbital Miring Emas
+        // Cincin Orbital Miring Emas/Amber
         ctx.beginPath();
         for (let s = 0; s <= 72; s++) {
           const ang = (s / 72) * Math.PI * 2;
@@ -314,7 +314,7 @@ export default function LandingView({ onEnterApp, stats }) {
           if (s === 0) ctx.moveTo(p.sx, p.sy);
           else ctx.lineTo(p.sx, p.sy);
         }
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.34)";
+        ctx.strokeStyle = "rgba(180, 83, 9, 0.36)";
         ctx.lineWidth = 1.25;
         ctx.stroke();
 
@@ -330,8 +330,8 @@ export default function LandingView({ onEnterApp, stats }) {
         pts.sort((a, b) => a.depth - b.depth);
 
         for (const pt of pts) {
-          const alpha = Math.max(0.24, Math.min(0.95, 0.55 + pt.depth * 0.32)) * st.reveal;
-          const rad = Math.max(1.2, pt.size * pt.persp);
+          const alpha = Math.max(0.28, Math.min(0.95, 0.58 + pt.depth * 0.32)) * st.reveal;
+          const rad = Math.max(1.4, pt.size * pt.persp);
           ctx.beginPath();
           ctx.arc(pt.sx, pt.sy, rad, 0, Math.PI * 2);
           ctx.fillStyle = pt.color;
@@ -351,22 +351,22 @@ export default function LandingView({ onEnterApp, stats }) {
         ctx.lineTo(cPts[1].sx, cPts[1].sy);
         ctx.lineTo(cPts[2].sx, cPts[2].sy);
         ctx.closePath();
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.25)";
+        ctx.strokeStyle = "rgba(159, 18, 57, 0.34)";
         ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.1;
         ctx.stroke();
         ctx.setLineDash([]);
 
         for (const c of cPts) {
-          const pulseR = 8 + Math.sin(t * 3 + c.cid) * 3;
+          const pulseR = 9 + Math.sin(t * 3 + c.cid) * 3;
           ctx.beginPath();
           ctx.arc(c.sx, c.sy, pulseR, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(244, 63, 94, 0.22)";
+          ctx.fillStyle = "rgba(159, 18, 57, 0.14)";
           ctx.fill();
 
           const s = 5;
-          ctx.strokeStyle = "#FDE68A";
-          ctx.lineWidth = 2.1;
+          ctx.strokeStyle = "#9F1239";
+          ctx.lineWidth = 2.2;
           ctx.lineCap = "round";
           ctx.beginPath();
           ctx.moveTo(c.sx - s, c.sy - s);
@@ -387,43 +387,63 @@ export default function LandingView({ onEnterApp, stats }) {
   }, []);
 
   // =========================================================================
-  // 2. SCROLL OBSERVER UNTUK AKTIFKAN BAB + ANIMASI ANIME.JS PER CHAPTER
+  // 2. SCROLL TRACKING AKURAT (01 SELALU AKTIF DI ATAS) + ANIME.JS REVEAL
   // =========================================================================
   useEffect(() => {
     const sections = CHAPTERS.map((c) => document.getElementById(c.id)).filter(Boolean);
     const revealed = new Set();
+
+    const updateActiveOnScroll = () => {
+      if (window.scrollY < 100) {
+        setActiveChapter("ch-hero");
+        return;
+      }
+      const triggerY = window.innerHeight * 0.42;
+      let current = "ch-hero";
+      for (const sec of sections) {
+        const rect = sec.getBoundingClientRect();
+        if (rect.top <= triggerY) {
+          current = sec.id;
+        }
+      }
+      setActiveChapter(current);
+    };
+
+    window.addEventListener("scroll", updateActiveOnScroll, { passive: true });
+    updateActiveOnScroll();
 
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           const id = entry.target.id;
-          setActiveChapter(id);
-
           if (!revealed.has(id)) {
             revealed.add(id);
             const els = entry.target.querySelectorAll(".ch-reveal");
             if (els.length) {
               anime({
                 targets: els,
-                translateY: [26, 0],
+                translateY: [24, 0],
                 opacity: [0, 1],
-                delay: anime.stagger(85),
-                duration: 760,
+                delay: anime.stagger(80),
+                duration: 740,
                 easing: "easeOutExpo",
               });
             }
             if (id === "ch-chart") {
-              setTimeout(() => setChartVisible(true), 180);
+              setTimeout(() => setChartVisible(true), 160);
             }
           }
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.18 }
     );
 
     sections.forEach((sec) => io.observe(sec));
-    return () => io.disconnect();
+    return () => {
+      window.removeEventListener("scroll", updateActiveOnScroll);
+      io.disconnect();
+    };
   }, []);
 
   // =========================================================================
@@ -437,7 +457,7 @@ export default function LandingView({ onEnterApp, stats }) {
         targets: ticks,
         opacity: [
           { value: 0.95, duration: 180, easing: "easeOutQuad" },
-          { value: 0.35, duration: 480, easing: "easeOutSine" },
+          { value: 0.42, duration: 480, easing: "easeOutSine" },
         ],
         scale: [
           { value: 1.04, duration: 180 },
@@ -484,7 +504,7 @@ export default function LandingView({ onEnterApp, stats }) {
   }, [activeB]);
 
   // =========================================================================
-  // 4. CHAPTER 3: BORDERLESS DARK ECHARTS (STAGE & REVEAL DARI KOSONG)
+  // 4. CHAPTER 3: BORDERLESS LIGHT ECHARTS (STAGE & REVEAL DARI KOSONG)
   // =========================================================================
   useEffect(() => {
     const el = echartElRef.current;
@@ -504,7 +524,7 @@ export default function LandingView({ onEnterApp, stats }) {
         label: {
           show: true,
           position: "top",
-          color: "#D6D3D1",
+          color: "#57534E",
           fontSize: 11,
           fontFamily: "var(--font-mono), monospace",
           formatter: ({ value }) => Number(value).toFixed(2),
@@ -515,11 +535,11 @@ export default function LandingView({ onEnterApp, stats }) {
         type: "bar",
         barMaxWidth: 36,
         data: [0.92, 0.8727, 0.8036],
-        itemStyle: { color: "#8B5CF6", borderRadius: [6, 6, 0, 0] },
+        itemStyle: { color: "#7570B3", borderRadius: [6, 6, 0, 0] },
         label: {
           show: true,
           position: "top",
-          color: "#D6D3D1",
+          color: "#57534E",
           fontSize: 11,
           fontFamily: "var(--font-mono), monospace",
           formatter: ({ value }) => Number(value).toFixed(2),
@@ -530,11 +550,11 @@ export default function LandingView({ onEnterApp, stats }) {
         type: "bar",
         barMaxWidth: 36,
         data: [1.0, 1.0, 0.8878],
-        itemStyle: { color: "#34D399", borderRadius: [6, 6, 0, 0] },
+        itemStyle: { color: "#15803D", borderRadius: [6, 6, 0, 0] },
         label: {
           show: true,
           position: "top",
-          color: "#FFFFFF",
+          color: "#15803D",
           fontWeight: 700,
           fontSize: 11,
           fontFamily: "var(--font-mono), monospace",
@@ -546,7 +566,7 @@ export default function LandingView({ onEnterApp, stats }) {
     const option = {
       backgroundColor: "transparent",
       animation: true,
-      animationDurationUpdate: 1250,
+      animationDurationUpdate: 1200,
       animationEasingUpdate: "cubicOut",
       textStyle: { fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif" },
       legend: {
@@ -555,34 +575,34 @@ export default function LandingView({ onEnterApp, stats }) {
         itemWidth: 12,
         itemHeight: 9,
         itemGap: 18,
-        textStyle: { color: "#D6D3D1", fontSize: 12, fontWeight: 600 },
+        textStyle: { color: "#44403C", fontSize: 12, fontWeight: 600 },
       },
       tooltip: {
         trigger: "axis",
-        axisPointer: { type: "shadow", shadowStyle: { color: "rgba(255,255,255,0.04)" } },
-        backgroundColor: "#1C1917",
-        borderColor: "rgba(255,255,255,0.12)",
-        textStyle: { color: "#FAF9F6", fontSize: 12 },
+        axisPointer: { type: "shadow", shadowStyle: { color: "rgba(28,25,23,0.04)" } },
+        backgroundColor: "#FFFFFF",
+        borderColor: "#E7E5E4",
+        textStyle: { color: "#1C1917", fontSize: 12 },
       },
       grid: { top: 48, right: 16, bottom: 36, left: 44 },
       xAxis: {
         type: "category",
         data: ["Precision@10", "MAP@10", "NDCG@10"],
-        axisLine: { lineStyle: { color: "rgba(255,255,255,0.16)" } },
+        axisLine: { lineStyle: { color: "#D6D3D1" } },
         axisTick: { show: false },
-        axisLabel: { color: "#E7E5E4", fontSize: 12, fontWeight: 600, margin: 12 },
+        axisLabel: { color: "#1C1917", fontSize: 12, fontWeight: 600, margin: 12 },
       },
       yAxis: {
         type: "value",
         min: 0,
         max: 1.12,
         axisLabel: {
-          color: "#A8A29E",
+          color: "#78716C",
           fontSize: 11,
           fontFamily: "var(--font-mono), monospace",
           formatter: (v) => (v <= 1.01 ? v.toFixed(1) : ""),
         },
-        splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)", type: "dashed" } },
+        splitLine: { lineStyle: { color: "#E7E5E4", type: "dashed" } },
       },
       series: chartVisible
         ? realSeries.map((ser, sIdx) => ({
@@ -645,17 +665,17 @@ export default function LandingView({ onEnterApp, stats }) {
   const needleAngle = -135 + (bIdx / (B_STEPS.length - 1)) * 270;
 
   return (
-    <div className="min-h-screen bg-[#141212] text-[#FAF9F6] selection:bg-[#9F1239] selection:text-white overflow-x-hidden">
-      {/* Minimal Frameless Dark Topbar */}
-      <header className="fixed top-0 inset-x-0 z-40 bg-[#141212]/80 backdrop-blur-md border-b border-white/5">
-        <div className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-3 flex items-center justify-between gap-4">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] selection:bg-[#9F1239] selection:text-white overflow-x-hidden">
+      {/* Light Topbar Konsisten dengan Workspace Utama */}
+      <header className="fixed top-0 inset-x-0 z-40 bg-[#FAF9F6]/85 backdrop-blur-md border-b border-stone-200/80">
+        <div className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 h-[60px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <BrandLogo size={34} className="shrink-0 rounded-xl shadow-sm" />
             <div>
-              <span className="block text-sm font-bold text-white leading-tight tracking-tight">
+              <span className="block text-sm font-bold text-[#1C1917] leading-tight tracking-tight">
                 STKI Kelompok 8
               </span>
-              <span className="block text-[11px] text-stone-400 leading-tight">
+              <span className="block text-[11px] text-[#57534E] leading-tight">
                 S1 Pendidikan Teknologi Informasi • UNESA
               </span>
             </div>
@@ -671,8 +691,8 @@ export default function LandingView({ onEnterApp, stats }) {
                 href={`#${ch.id}`}
                 className={`transition ${
                   activeChapter === ch.id
-                    ? "text-[#FB7185] font-bold"
-                    : "text-stone-400 hover:text-white"
+                    ? "text-[#9F1239] font-bold"
+                    : "text-stone-500 hover:text-[#1C1917]"
                 }`}
               >
                 {ch.label}
@@ -704,65 +724,65 @@ export default function LandingView({ onEnterApp, stats }) {
               href={`#${ch.id}`}
               title={ch.label}
               className={`block rounded-full transition-all duration-300 ${
-                active ? "w-2 h-7 bg-[#FB7185]" : "w-1.5 h-1.5 bg-white/25 hover:bg-white/60"
+                active ? "w-2 h-7 bg-[#9F1239]" : "w-1.5 h-1.5 bg-stone-300 hover:bg-stone-500"
               }`}
             />
           );
         })}
       </aside>
 
-      <main className="pt-16">
+      <main className="pt-[60px]">
         {/* =================================================================== */}
-        {/* CHAPTER 1: HERO — BORDERLESS 3D K-MEANS ORBITAL STAGE              */}
+        {/* CHAPTER 1: HERO — PAS DI ATAS LIPATAN (ABOVE THE FOLD)              */}
         {/* =================================================================== */}
         <section
           id="ch-hero"
-          className="min-h-[90vh] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-12 flex items-center"
+          className="min-h-[calc(100vh-60px)] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-6 lg:py-8 flex items-center"
         >
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
-            {/* Kolom Kiri: Tipografi Lega & Rapi (Zero Cramped Lines) */}
-            <div ref={heroTextRef} className="lg:col-span-5 space-y-6">
-              <p className="hero-stagger opacity-0 font-mono text-[11px] uppercase tracking-[0.18em] text-[#FB7185]">
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            {/* Kolom Kiri: Tipografi Lega & Rapi */}
+            <div ref={heroTextRef} className="lg:col-span-5 space-y-5">
+              <p className="hero-stagger opacity-0 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9F1239]">
                 Sistem Temu Kembali Informasi • UNESA
               </p>
 
-              <h1 className="hero-stagger opacity-0 text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.2] text-white">
+              <h1 className="hero-stagger opacity-0 text-4xl sm:text-[46px] font-extrabold tracking-tight leading-[1.2] text-[#1C1917]">
                 Temu Kembali
-                <span className="block text-[#FB7185]">TF-IDF vs BM25</span>
+                <span className="block text-[#9F1239]">TF-IDF vs BM25</span>
                 Berbasis K-Means
               </h1>
 
-              <p className="hero-stagger opacity-0 text-sm sm:text-base text-stone-400 leading-[1.7] max-w-md">
-                Evaluasi pemeringkatan <b className="text-stone-200">{totalCustomers} profil pelanggan</b> secara
+              <p className="hero-stagger opacity-0 text-sm sm:text-[15px] text-[#57534E] leading-[1.7] max-w-md">
+                Evaluasi pemeringkatan <b className="text-[#1C1917]">{totalCustomers} profil pelanggan</b> secara
                 real-time untuk menekan bias panjang dokumen dan mengangkat segmen pelanggan bernilai tinggi.
               </p>
 
-              <div className="hero-stagger opacity-0 w-28 h-px bg-white/15" />
+              <div className="hero-stagger opacity-0 w-24 h-px bg-stone-300" />
 
-              <ul className="hero-stagger opacity-0 space-y-2.5 font-mono text-xs text-stone-400">
+              <ul className="hero-stagger opacity-0 space-y-2 font-mono text-xs text-[#57534E]">
                 <li className="flex items-center gap-2.5">
-                  <span className="text-[#FB7185]">→</span> 10.000 TRANSAKSI → {totalCustomers} PROFIL RFM
+                  <span className="text-[#9F1239] font-bold">→</span> 10.000 TRANSAKSI → {totalCustomers} PROFIL RFM
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <span className="text-[#FB7185]">→</span> 3 KLASTER K-MEANS (SILHOUETTE 0,3554)
+                  <span className="text-[#9F1239] font-bold">→</span> 3 KLASTER K-MEANS (SILHOUETTE 0,3554)
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <span className="text-[#FB7185]">→</span> LIVE SUPABASE POSTGRESQL & RUMUS KATEX
+                  <span className="text-[#9F1239] font-bold">→</span> LIVE SUPABASE POSTGRESQL &amp; RUMUS KATEX
                 </li>
               </ul>
 
-              <div className="hero-stagger opacity-0 flex flex-wrap items-center gap-3 pt-2">
+              <div className="hero-stagger opacity-0 flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => onEnterApp("search")}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-sm font-bold transition shadow-sm"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9F1239] hover:bg-[#BE123C] text-white text-sm font-bold transition shadow-sm"
                 >
                   Mulai Eksplorasi Ranking
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <a
                   href="#ch-dial"
-                  className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-white/15 hover:border-white/35 text-stone-300 hover:text-white text-sm font-semibold transition"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-stone-200 hover:border-stone-300 text-stone-700 hover:text-[#1C1917] text-sm font-semibold transition shadow-sm"
                 >
                   Gulir Eksplorasi
                   <ArrowDown className="w-4 h-4" />
@@ -770,7 +790,7 @@ export default function LandingView({ onEnterApp, stats }) {
               </div>
             </div>
 
-            {/* Kolom Kanan: Kanvas 3D Tanpa Kotak (Borderless Floating Stage) */}
+            {/* Kolom Kanan: Kanvas 3D Tanpa Kotak (Borderless Light Stage) */}
             <div className="lg:col-span-7 relative">
               <canvas
                 ref={heroCanvasRef}
@@ -782,19 +802,19 @@ export default function LandingView({ onEnterApp, stats }) {
                   sphereRef.current.hoverYaw = 0;
                   sphereRef.current.hoverPitch = 0;
                 }}
-                className="w-full h-[380px] sm:h-[470px] lg:h-[520px] block cursor-grab active:cursor-grabbing touch-none"
+                className="w-full h-[340px] sm:h-[400px] lg:h-[440px] block cursor-grab active:cursor-grabbing touch-none"
               />
-              <div className="pointer-events-none flex flex-wrap items-center justify-center gap-5 text-[11px] font-mono text-stone-400 -mt-3">
+              <div className="pointer-events-none flex flex-wrap items-center justify-center gap-5 text-[11px] font-mono text-[#57534E] -mt-2">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#34D399]" /> Klaster 1 Loyal (853)
+                  <span className="w-2 h-2 rounded-full bg-[#15803D]" /> Klaster 1 Loyal (853)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#60A5FA]" /> Klaster 2 Reguler (1.636)
+                  <span className="w-2 h-2 rounded-full bg-[#1D4ED8]" /> Klaster 2 Reguler (1.636)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#FB923C]" /> Klaster 3 Berisiko (802)
+                  <span className="w-2 h-2 rounded-full bg-[#D97706]" /> Klaster 3 Berisiko (802)
                 </span>
-                <span className="text-stone-500">• Seret 360°</span>
+                <span className="text-stone-400">• Seret 360°</span>
               </div>
             </div>
           </div>
@@ -806,40 +826,40 @@ export default function LandingView({ onEnterApp, stats }) {
         <section
           id="ch-dial"
           ref={dialSecRef}
-          className="min-h-[90vh] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-16 flex items-center border-t border-white/5"
+          className="min-h-[88vh] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-14 flex items-center border-t border-stone-200/80"
         >
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* Kiri: Penjelasan Ringkas Gaya animejs.com */}
+            {/* Kiri: Penjelasan Ringkas */}
             <div className="lg:col-span-4 space-y-5">
-              <h2 className="ch-reveal opacity-0 text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] text-[#FBBF24]">
+              <h2 className="ch-reveal opacity-0 text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] text-[#B45309]">
                 Presisi Normalisasi
-                <span className="block">Parameter b</span>
+                <span className="block text-[#1C1917]">Parameter b</span>
               </h2>
 
-              <p className="ch-reveal opacity-0 text-sm sm:text-[15px] text-stone-400 leading-[1.7]">
-                Atur penalti panjang dokumen <i>b</i> dari <span className="font-mono text-stone-200">0.00</span> hingga{" "}
-                <span className="font-mono text-stone-200">1.00</span> untuk melihat bagaimana BM25 menyeimbangkan
+              <p className="ch-reveal opacity-0 text-sm sm:text-[15px] text-[#57534E] leading-[1.7]">
+                Atur penalti panjang dokumen <i>b</i> dari <span className="font-mono text-[#1C1917] font-semibold">0.00</span> hingga{" "}
+                <span className="font-mono text-[#1C1917] font-semibold">1.00</span> untuk melihat bagaimana BM25 menyeimbangkan
                 profil pendek, sedang, dan panjang.
               </p>
 
-              <div className="ch-reveal opacity-0 w-24 h-px bg-white/15" />
+              <div className="ch-reveal opacity-0 w-24 h-px bg-stone-300" />
 
-              <ul className="ch-reveal opacity-0 space-y-2.5 font-mono text-xs text-stone-400">
+              <ul className="ch-reveal opacity-0 space-y-2.5 font-mono text-xs text-[#57534E]">
                 <li className="flex items-center gap-2">
-                  <span className="text-[#FBBF24]">→</span> DEVIASI TURUN 89,46% → 12,54%
+                  <span className="text-[#B45309] font-bold">→</span> DEVIASI TURUN 89,46% → 12,54%
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="text-[#FBBF24]">→</span> KLASTER LOYAL NAIK 14% → 41%
+                  <span className="text-[#B45309] font-bold">→</span> KLASTER LOYAL NAIK 14% → 41%
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="text-[#FBBF24]">→</span> TITIK OPTIMAL b = 0,50 (k₁ = 1,5)
+                  <span className="text-[#B45309] font-bold">→</span> TITIK OPTIMAL b = 0,50 (k₁ = 1,5)
                 </li>
               </ul>
             </div>
 
-            {/* Tengah: Kinetic SVG Chronograph Dial (Borderless) */}
+            {/* Tengah: Kinetic SVG Chronograph Dial (Borderless Light) */}
             <div className="lg:col-span-5 flex flex-col items-center justify-center ch-reveal opacity-0">
-              <div className="relative w-[310px] h-[310px] sm:w-[360px] sm:h-[360px]">
+              <div className="relative w-[300px] h-[300px] sm:w-[350px] sm:h-[350px]">
                 <svg
                   ref={dialSvgRef}
                   viewBox="0 0 360 360"
@@ -858,8 +878,8 @@ export default function LandingView({ onEnterApp, stats }) {
                         y1={180 + Math.sin(ang) * r1}
                         x2={180 + Math.cos(ang) * r2}
                         y2={180 + Math.sin(ang) * r2}
-                        stroke={isMajor ? "#FBBF24" : "#FFFFFF"}
-                        strokeOpacity={isMajor ? 0.65 : 0.2}
+                        stroke={isMajor ? "#9F1239" : "#78716C"}
+                        strokeOpacity={isMajor ? 0.72 : 0.25}
                         strokeWidth={isMajor ? 1.8 : 1}
                         className="dial-tick origin-center"
                       />
@@ -867,9 +887,9 @@ export default function LandingView({ onEnterApp, stats }) {
                   })}
 
                   {/* Track Cincin Kosong */}
-                  <circle cx="180" cy="180" r={rPendek} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="8" />
-                  <circle cx="180" cy="180" r={rSedang} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="8" />
-                  <circle cx="180" cy="180" r={rPanjang} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="8" />
+                  <circle cx="180" cy="180" r={rPendek} fill="none" stroke="rgba(28,25,23,0.08)" strokeWidth="8" />
+                  <circle cx="180" cy="180" r={rSedang} fill="none" stroke="rgba(28,25,23,0.08)" strokeWidth="8" />
+                  <circle cx="180" cy="180" r={rPanjang} fill="none" stroke="rgba(28,25,23,0.08)" strokeWidth="8" />
 
                   {/* 3 Cincin Proporsi Dokumen (Pendek / Sedang / Panjang) */}
                   <circle
@@ -877,7 +897,7 @@ export default function LandingView({ onEnterApp, stats }) {
                     cy="180"
                     r={rPendek}
                     fill="none"
-                    stroke="#F43F5E"
+                    stroke="#9F1239"
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={cPendek}
@@ -890,7 +910,7 @@ export default function LandingView({ onEnterApp, stats }) {
                     cy="180"
                     r={rSedang}
                     fill="none"
-                    stroke="#60A5FA"
+                    stroke="#1D4ED8"
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={cSedang}
@@ -903,7 +923,7 @@ export default function LandingView({ onEnterApp, stats }) {
                     cy="180"
                     r={rPanjang}
                     fill="none"
-                    stroke="#34D399"
+                    stroke="#15803D"
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={cPanjang}
@@ -922,12 +942,12 @@ export default function LandingView({ onEnterApp, stats }) {
                       y1="180"
                       x2="180"
                       y2="38"
-                      stroke="#FBBF24"
+                      stroke="#B45309"
                       strokeWidth="2"
                       strokeLinecap="round"
-                      strokeOpacity="0.8"
+                      strokeOpacity="0.85"
                     />
-                    <circle cx="180" cy="38" r="4" fill="#FBBF24" />
+                    <circle cx="180" cy="38" r="4" fill="#B45309" />
                   </g>
                 </svg>
 
@@ -936,60 +956,60 @@ export default function LandingView({ onEnterApp, stats }) {
                   <span className="font-mono text-[10px] uppercase tracking-widest text-stone-400">
                     Okapi BM25
                   </span>
-                  <span className="font-mono text-2xl sm:text-3xl font-extrabold text-white mt-0.5 tabular-nums">
+                  <span className="font-mono text-2xl sm:text-3xl font-extrabold text-[#1C1917] mt-0.5 tabular-nums">
                     b = {activeB.b.toFixed(2)}
                   </span>
-                  <span className="font-mono text-xs text-[#FBBF24] font-semibold mt-1 tabular-nums">
+                  <span className="font-mono text-xs text-[#B45309] font-semibold mt-1 tabular-nums">
                     Dev {dialNums.dev.toFixed(2).replace(".", ",")}%
                   </span>
-                  <span className="font-mono text-[11px] text-[#34D399] mt-0.5 tabular-nums">
+                  <span className="font-mono text-[11px] text-[#15803D] font-semibold mt-0.5 tabular-nums">
                     NDCG {dialNums.ndcg.toFixed(4).replace(".", ",")}
                   </span>
                 </div>
               </div>
 
               {/* Legenda Ringkas Cincin */}
-              <div className="flex items-center gap-4 text-[11px] font-mono text-stone-400 mt-3 tabular-nums">
+              <div className="flex items-center gap-4 text-[11px] font-mono text-[#57534E] mt-3 tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#F43F5E]" /> Pendek {dialNums.pendek}%
+                  <span className="w-2 h-2 rounded-full bg-[#9F1239]" /> Pendek {dialNums.pendek}%
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#60A5FA]" /> Sedang {dialNums.sedang}%
+                  <span className="w-2 h-2 rounded-full bg-[#1D4ED8]" /> Sedang {dialNums.sedang}%
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#34D399]" /> Panjang {dialNums.panjang}%
+                  <span className="w-2 h-2 rounded-full bg-[#15803D]" /> Panjang {dialNums.panjang}%
                 </span>
               </div>
             </div>
 
-            {/* Kanan: Floating Formula Card + Tick Scrubber (Homage animejs.com) */}
+            {/* Kanan: Floating Formula Card + Tick Scrubber */}
             <div className="lg:col-span-3 space-y-3 ch-reveal opacity-0">
-              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 font-mono text-[11.5px] leading-relaxed text-stone-300">
-                <div className="text-stone-500 mb-1">// Konfigurasi aktif</div>
+              <div className="rounded-2xl bg-white border border-stone-200/90 p-4 shadow-sm font-mono text-[11.5px] leading-relaxed text-stone-700">
+                <div className="text-stone-400 mb-1">// Konfigurasi aktif</div>
                 <div>
-                  <span className="text-[#60A5FA]">evaluateBM25</span>
-                  <span className="text-stone-400">({"{"}</span>
+                  <span className="text-[#1D4ED8] font-semibold">evaluateBM25</span>
+                  <span className="text-stone-500">({"{"}</span>
                 </div>
                 <div className="pl-3">
-                  k1: <span className="text-[#FBBF24]">1.5</span>,
+                  k1: <span className="text-[#B45309] font-semibold">1.5</span>,
                 </div>
                 <div className="pl-3">
-                  b: <span className="text-[#FB7185] font-bold">{activeB.b.toFixed(2)}</span>,
+                  b: <span className="text-[#9F1239] font-bold">{activeB.b.toFixed(2)}</span>,
                 </div>
                 <div className="pl-3">
-                  avgdl: <span className="text-[#FBBF24]">{avgDocLength}</span>,
+                  avgdl: <span className="text-[#B45309] font-semibold">{avgDocLength}</span>,
                 </div>
                 <div className="pl-3">
-                  loyalPct: <span className="text-[#34D399]">{dialNums.loyal}%</span>,
+                  loyalPct: <span className="text-[#15803D] font-semibold">{dialNums.loyal}%</span>,
                 </div>
                 <div className="pl-3">
-                  ndcg10: <span className="text-[#34D399]">{dialNums.ndcg.toFixed(4)}</span>
+                  ndcg10: <span className="text-[#15803D] font-semibold">{dialNums.ndcg.toFixed(4)}</span>
                 </div>
-                <div className="text-stone-400">{"})"}</div>
+                <div className="text-stone-500">{"})"}</div>
               </div>
 
               {/* Scrubber Interaktif Parameter b */}
-              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-1.5 grid grid-cols-5 gap-1">
+              <div className="rounded-xl bg-white border border-stone-200/90 p-1.5 grid grid-cols-5 gap-1 shadow-sm">
                 {B_STEPS.map((st, idx) => {
                   const active = idx === bIdx;
                   return (
@@ -1000,9 +1020,9 @@ export default function LandingView({ onEnterApp, stats }) {
                       className={`py-1.5 rounded-lg font-mono text-[11px] font-bold transition ${
                         active
                           ? st.b === 0.5
-                            ? "bg-[#34D399] text-[#141212]"
-                            : "bg-[#FBBF24] text-[#141212]"
-                          : "text-stone-400 hover:text-white hover:bg-white/5"
+                            ? "bg-[#15803D] text-white shadow-sm"
+                            : "bg-[#9F1239] text-white shadow-sm"
+                          : "text-stone-500 hover:text-[#1C1917] hover:bg-stone-100"
                       }`}
                     >
                       {st.label}
@@ -1011,7 +1031,7 @@ export default function LandingView({ onEnterApp, stats }) {
                 })}
               </div>
 
-              <p className="text-xs text-stone-400 leading-relaxed">{activeB.note}</p>
+              <p className="text-xs text-[#57534E] leading-relaxed">{activeB.note}</p>
             </div>
           </div>
         </section>
@@ -1022,39 +1042,39 @@ export default function LandingView({ onEnterApp, stats }) {
         <section
           id="ch-chart"
           ref={chartSecRef}
-          className="min-h-[85vh] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-16 flex items-center border-t border-white/5"
+          className="min-h-[85vh] w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-14 flex items-center border-t border-stone-200/80"
         >
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-4 space-y-5">
-              <h2 className="ch-reveal opacity-0 text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] text-[#34D399]">
+              <h2 className="ch-reveal opacity-0 text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.2] text-[#15803D]">
                 Terbukti Unggul
-                <span className="block">di 10 Kueri Uji</span>
+                <span className="block text-[#1C1917]">di 10 Kueri Uji</span>
               </h2>
 
-              <p className="ch-reveal opacity-0 text-sm sm:text-[15px] text-stone-400 leading-[1.7]">
+              <p className="ch-reveal opacity-0 text-sm sm:text-[15px] text-[#57534E] leading-[1.7]">
                 Evaluasi deterministik pada tiga metrik utama Information Retrieval menunjukkan
-                lonjakan konsisten saat normalisasi panjang <i>b</i> disetel ke <b className="text-white">0,50</b>.
+                lonjakan konsisten saat normalisasi panjang <i>b</i> disetel ke <b className="text-[#1C1917]">0,50</b>.
               </p>
 
-              <div className="ch-reveal opacity-0 w-24 h-px bg-white/15" />
+              <div className="ch-reveal opacity-0 w-24 h-px bg-stone-300" />
 
-              <ul className="ch-reveal opacity-0 space-y-2.5 font-mono text-xs text-stone-400">
+              <ul className="ch-reveal opacity-0 space-y-2.5 font-mono text-xs text-[#57534E]">
                 <li className="flex items-center gap-2">
-                  <span className="text-[#34D399]">→</span> PRECISION@10: 0,80 → 1,00
+                  <span className="text-[#15803D] font-bold">→</span> PRECISION@10: 0,80 → 1,00
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="text-[#34D399]">→</span> MAP@10: 0,73 → 1,00
+                  <span className="text-[#15803D] font-bold">→</span> MAP@10: 0,73 → 1,00
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="text-[#34D399]">→</span> NDCG@10: 0,5921 → 0,8878
+                  <span className="text-[#15803D] font-bold">→</span> NDCG@10: 0,5921 → 0,8878
                 </li>
               </ul>
 
-              <div className="ch-reveal opacity-0 pt-2">
+              <div className="ch-reveal opacity-0 pt-1">
                 <button
                   type="button"
                   onClick={() => onEnterApp("analytics")}
-                  className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#34D399] hover:text-emerald-300 transition"
+                  className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#15803D] hover:text-emerald-800 transition"
                 >
                   BUKA ANALITIK VISUAL LENGKAP
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1075,7 +1095,7 @@ export default function LandingView({ onEnterApp, stats }) {
         <section
           id="ch-modules"
           ref={modulesSecRef}
-          className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-16 border-t border-white/5 space-y-12"
+          className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 py-14 border-t border-stone-200/80 space-y-10"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
@@ -1112,19 +1132,21 @@ export default function LandingView({ onEnterApp, stats }) {
                 key={tab}
                 type="button"
                 onClick={() => onEnterApp(tab)}
-                className="ch-reveal opacity-0 group text-left rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-[#FB7185]/45 p-5 flex flex-col justify-between gap-4 transition"
+                className="ch-reveal opacity-0 group text-left rounded-2xl bg-white hover:bg-rose-50/40 border border-stone-200/90 hover:border-[#9F1239]/45 p-5 shadow-sm flex flex-col justify-between gap-4 transition"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Icon className="w-4 h-4 text-[#FB7185]" />
-                    <span className="font-mono text-[11px] text-stone-500">{num}</span>
+                    <div className="w-8 h-8 rounded-xl bg-rose-50 text-[#9F1239] flex items-center justify-center">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <span className="font-mono text-[11px] text-stone-400">{num}</span>
                   </div>
-                  <h3 className="text-sm font-bold text-white group-hover:text-[#FB7185] transition">
+                  <h3 className="text-sm font-bold text-[#1C1917] group-hover:text-[#9F1239] transition">
                     {title}
                   </h3>
-                  <p className="text-xs text-stone-400 leading-relaxed">{desc}</p>
+                  <p className="text-xs text-[#57534E] leading-relaxed">{desc}</p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#FB7185]">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#9F1239]">
                   Buka Modul
                   <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
                 </span>
@@ -1133,7 +1155,7 @@ export default function LandingView({ onEnterApp, stats }) {
           </div>
 
           {/* Tim Peneliti + Final CTA */}
-          <div className="ch-reveal opacity-0 flex flex-col lg:flex-row lg:items-end justify-between gap-8 pt-6 border-t border-white/10">
+          <div className="ch-reveal opacity-0 flex flex-col lg:flex-row lg:items-end justify-between gap-8 pt-6 border-t border-stone-200/80">
             <div className="space-y-3">
               <p className="font-mono text-[11px] uppercase tracking-widest text-stone-500">
                 Tim Pengembang • Kelompok 8 • S1 PTI UNESA
@@ -1142,14 +1164,17 @@ export default function LandingView({ onEnterApp, stats }) {
                 {TEAM_MEMBERS.map((name) => (
                   <span
                     key={name}
-                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-stone-200 font-medium"
+                    className="px-3 py-1.5 rounded-lg bg-white border border-stone-200/90 text-[#1C1917] font-medium shadow-sm"
                   >
                     {name}
                   </span>
                 ))}
               </div>
               <p className="text-xs text-stone-500">
-                Dosen Pengampu: <span className="text-stone-300 font-medium">Muhammad Sonhaji Akbar, S.Pd., M.Kom.</span>
+                Dosen Pengampu:{" "}
+                <span className="text-[#1C1917] font-semibold">
+                  Muhammad Sonhaji Akbar, S.Pd., M.Kom.
+                </span>
               </p>
             </div>
 
@@ -1165,7 +1190,7 @@ export default function LandingView({ onEnterApp, stats }) {
         </section>
       </main>
 
-      <footer className="border-t border-white/5 py-5">
+      <footer className="border-t border-stone-200/80 py-5">
         <div className="w-full max-w-[1320px] mx-auto px-5 sm:px-8 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-stone-500">
           <span>STKI Kelompok 8 • S1 Pendidikan Teknologi Informasi, Universitas Negeri Surabaya</span>
           <span>TF-IDF + Cosine vs Okapi BM25 • 3.291 Profil</span>
