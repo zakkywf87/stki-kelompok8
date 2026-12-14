@@ -82,10 +82,40 @@ export default function DiagnosticCharts({ data }) {
 
   const [kmeansMode, setKmeansMode] = useState("dual"); // "dual" | "elbow" | "silhouette"
   const [distMode, setDistMode] = useState("histogram"); // "histogram" | "boxplot"
+  const [kmeansInView, setKmeansInView] = useState(false);
+  const [histInView, setHistInView] = useState(false);
 
   const kmeansEval = data?.kmeansEval?.length ? data.kmeansEval : FALLBACK_KMEANS_EVAL;
   const lengthHistogram = data?.lengthHistogram || [];
   const docStats = data?.docLengthStats || null;
+
+  // Tunda animasi ECharts hingga masing-masing grafik masuk viewport pengguna
+  useEffect(() => {
+    const elK = kmeansElRef.current;
+    const elH = histElRef.current;
+    if (!elK && !elH) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          if (entry.target === elK) {
+            setKmeansInView(true);
+            io.unobserve(elK);
+          }
+          if (entry.target === elH) {
+            setHistInView(true);
+            io.unobserve(elH);
+          }
+        }
+      },
+      { threshold: 0.2 }
+    );
+
+    if (elK) io.observe(elK);
+    if (elH) io.observe(elH);
+    return () => io.disconnect();
+  }, []);
 
   // Hitung avgdl akurat langsung dari histogram jika field avgdl dari API belum terisi
   const computedAvgdl = useMemo(() => {
@@ -98,7 +128,7 @@ export default function DiagnosticCharts({ data }) {
   // 1. ECharts: Evaluasi Klaster Optimal K-Means (Elbow WCSS & Silhouette Score)
   useEffect(() => {
     const el = kmeansElRef.current;
-    if (!el || !kmeansEval.length) return;
+    if (!el || !kmeansEval.length || !kmeansInView) return;
 
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     kmeansInstRef.current = chart;
@@ -185,7 +215,7 @@ export default function DiagnosticCharts({ data }) {
     };
 
     const option = {
-      animationDuration: 700,
+      animationDuration: 1050,
       animationEasing: "cubicOut",
       textStyle: {
         fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
@@ -350,12 +380,12 @@ export default function DiagnosticCharts({ data }) {
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [kmeansEval, kmeansMode]);
+  }, [kmeansEval, kmeansMode, kmeansInView]);
 
   // 2. ECharts: Distribusi Panjang Dokumen (Toggle Histogram | Boxplot per Kategori)
   useEffect(() => {
     const el = histElRef.current;
-    if (!el || !lengthHistogram.length) return;
+    if (!el || !lengthHistogram.length || !histInView) return;
 
     const chart = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "svg" });
     histInstRef.current = chart;
@@ -379,7 +409,7 @@ export default function DiagnosticCharts({ data }) {
       });
 
       const option = {
-        animationDuration: 680,
+        animationDuration: 850,
         animationEasing: "cubicOut",
         textStyle: {
           fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
@@ -495,6 +525,7 @@ export default function DiagnosticCharts({ data }) {
             name: "Sebaran Kuartil",
             type: "boxplot",
             boxWidth: [26, 48],
+            animationDelay: (idx) => idx * 120,
             data: boxResults.map((b) => ({
               value: b.stats,
               itemStyle: {
@@ -509,6 +540,7 @@ export default function DiagnosticCharts({ data }) {
             type: "scatter",
             symbol: "circle",
             symbolSize: 8,
+            animationDelay: (idx) => 360 + idx * 90,
             data: outlierPoints,
             itemStyle: {
               color: "#FFFFFF",
@@ -570,7 +602,7 @@ export default function DiagnosticCharts({ data }) {
     }
 
     const option = {
-      animationDuration: 720,
+      animationDuration: 900,
       animationEasing: "cubicOut",
       textStyle: {
         fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
@@ -655,6 +687,7 @@ export default function DiagnosticCharts({ data }) {
           name: "Jumlah Pelanggan",
           type: "bar",
           barWidth: "66%",
+          animationDelay: (idx) => idx * 65,
           data: lengthHistogram.map((d) => ({
             value: d.count,
             itemStyle: {
@@ -685,7 +718,7 @@ export default function DiagnosticCharts({ data }) {
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [lengthHistogram, distMode]);
+  }, [lengthHistogram, distMode, histInView]);
 
   // Cleanup saat unmount
   useEffect(() => {
