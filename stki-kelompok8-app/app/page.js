@@ -24,15 +24,15 @@ import {
   Zap,
   AlignJustify,
 } from "lucide-react";
-import AnalyticsPanel from "@/components/AnalyticsPanel";
-import BrandLogo from "@/components/BrandLogo";
-import FormulaModal from "@/components/FormulaModal";
-import IRMotionLayer from "@/components/IRMotionLayer";
-import CategoryTokenPicker from "@/components/CategoryTokenPicker";
-import LandingView from "@/components/LandingView";
-import CalculationInspectorDrawer from "@/components/CalculationInspectorDrawer";
-import DatabaseExplorerTab from "@/components/DatabaseExplorerTab";
-import SearchLogsTab from "@/components/SearchLogsTab";
+import AnalyticsPanel from "@/components/analytics/AnalyticsPanel";
+import BrandLogo from "@/components/ui/BrandLogo";
+import FormulaModal from "@/components/workspace/FormulaModal";
+import IRMotionLayer from "@/components/ui/IRMotionLayer";
+import CategoryTokenPicker from "@/components/workspace/CategoryTokenPicker";
+import LandingView from "@/components/landing/LandingView";
+import CalculationInspectorDrawer from "@/components/workspace/CalculationInspectorDrawer";
+import DatabaseExplorerTab from "@/components/workspace/DatabaseExplorerTab";
+import SearchLogsTab from "@/components/workspace/SearchLogsTab";
 import {
   DEFAULT_IR_PARAMS,
   POPULAR_QUERY_IDS,
