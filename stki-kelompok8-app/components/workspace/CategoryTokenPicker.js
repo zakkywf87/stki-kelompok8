@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import anime from "animejs";
 import { ChevronDown, Check, Plus, Search } from "lucide-react";
-import AnimatedCloseButton from "@/components/AnimatedCloseButton";
+import AnimatedCloseButton from "@/components/ui/AnimatedCloseButton";
 
 export default function CategoryTokenPicker({
   prefixMeta,
