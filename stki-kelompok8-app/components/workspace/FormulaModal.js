@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Sigma } from "lucide-react";
-import AnimatedCloseButton from "@/components/AnimatedCloseButton";
+import AnimatedCloseButton from "@/components/ui/AnimatedCloseButton";
 
 function KatexBlock({ tex }) {
   const [html, setHtml] = useState("");
