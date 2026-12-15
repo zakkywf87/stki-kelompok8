@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Eye } from "lucide-react";
-import CustomSelect from "@/components/CustomSelect";
+import CustomSelect from "@/components/ui/CustomSelect";
 import { clusterMeta, lengthDotColor } from "@/lib/irFormatters";
 
 const CLUSTER_FILTER_OPTIONS = [
