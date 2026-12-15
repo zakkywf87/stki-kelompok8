@@ -1,15 +1,10 @@
 # STKI Kelompok 8 — Komparasi Pemeringkatan TF-IDF vs Okapi BM25
 
-[[https://img.shields.io/badge/Akses%20Aplikasi-Vercel-9F1239?style=flat-square&logo=vercel&logoColor=white]](https://stki-kelompok8.vercel.app/)
-[[https://img.shields.io/badge/Next.js-14.2.15-1C1917?style=flat-square&logo=next.js&logoColor=white]](https://nextjs.org/)
-[[https://img.shields.io/badge/React-18.3.1-1D4ED8?style=flat-square&logo=react&logoColor=white]](https://react.dev/)
-[[https://img.shields.io/badge/Tailwind%20CSS-3.4.14-0F766E?style=flat-square&logo=tailwindcss&logoColor=white]](https://tailwindcss.com/)
-[[https://img.shields.io/badge/Supabase-PostgreSQL-15803D?style=flat-square&logo=supabase&logoColor=white]](https://supabase.com/)
-[[https://img.shields.io/badge/Status-Aktif-15803D?style=flat-square]](#)
+**Next.js 14.2.15** · **React 18.3.1** · **Tailwind CSS 3.4.14** · **Supabase PostgreSQL** · **Vercel**
 
 Aplikasi web interaktif Sistem Temu Kembali Informasi (STKI) untuk menguji **bias panjang dokumen** dan membandingkan performa pemeringkatan **TF-IDF + Cosine Similarity** melawan **Okapi BM25** pada **3.291 profil pelanggan** berbasis klasterisasi **K-Means (`k = 3`)**.
 
-**Akses Langsung:** [https://stki-kelompok8.vercel.app/](https://stki-kelompok8.vercel.app/)
+**Akses Aplikasi:** [stki-kelompok8.vercel.app](https://stki-kelompok8.vercel.app/)
 
 ---
 
