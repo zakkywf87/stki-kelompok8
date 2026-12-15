@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
-import AnimatedCloseButton from "@/components/AnimatedCloseButton";
+import AnimatedCloseButton from "@/components/ui/AnimatedCloseButton";
 import { clusterMeta } from "@/lib/irFormatters";
 
 function getHeatmapChipClass(intensity) {
