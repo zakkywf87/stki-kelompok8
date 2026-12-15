@@ -10,7 +10,7 @@ import {
   History,
   Search,
 } from "lucide-react";
-import BrandLogo from "@/components/BrandLogo";
+import BrandLogo from "@/components/ui/BrandLogo";
 
 const STAGE_CHAPTERS = [
   {
