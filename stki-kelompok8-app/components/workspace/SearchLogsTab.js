@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Database, Trash2 } from "lucide-react";
-import AnimatedCloseButton from "@/components/AnimatedCloseButton";
+import AnimatedCloseButton from "@/components/ui/AnimatedCloseButton";
 
 export default function SearchLogsTab({ dbConnected }) {
   const [logs, setLogs] = useState([]);
