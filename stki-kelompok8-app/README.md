@@ -1,6 +1,6 @@
 # STKI Kelompok 8 — Komparasi Pemeringkatan TF-IDF vs Okapi BM25
 
-[[https://img.shields.io/badge/Live%20Demo-Vercel-9F1239?style=flat-square&logo=vercel&logoColor=white]](https://stki-kelompok8.vercel.app)
+[[https://img.shields.io/badge/Akses%20Aplikasi-Vercel-9F1239?style=flat-square&logo=vercel&logoColor=white]](https://stki-kelompok8.vercel.app/)
 [[https://img.shields.io/badge/Next.js-14.2.15-1C1917?style=flat-square&logo=next.js&logoColor=white]](https://nextjs.org/)
 [[https://img.shields.io/badge/React-18.3.1-1D4ED8?style=flat-square&logo=react&logoColor=white]](https://react.dev/)
 [[https://img.shields.io/badge/Tailwind%20CSS-3.4.14-0F766E?style=flat-square&logo=tailwindcss&logoColor=white]](https://tailwindcss.com/)
@@ -9,22 +9,29 @@
 
 Aplikasi web interaktif Sistem Temu Kembali Informasi (STKI) untuk menguji **bias panjang dokumen** dan membandingkan performa pemeringkatan **TF-IDF + Cosine Similarity** melawan **Okapi BM25** pada **3.291 profil pelanggan** berbasis klasterisasi **K-Means (`k = 3`)**.
 
-**Demo Langsung:** [Buka Aplikasi STKI Kelompok 8 di Vercel](https://stki-kelompok8.vercel.app)
+**Akses Langsung:** [https://stki-kelompok8.vercel.app/](https://stki-kelompok8.vercel.app/)
 
 ---
 
 ## Daftar Isi
 
-1. [Latar Belakang & Ringkasan Eksperimen](#latar-belakang--ringkasan-eksperimen)
-2. [Fitur Utama](#fitur-utama)
-3. [Teknologi yang Digunakan](#teknologi-yang-digunakan)
-4. [Struktur Folder](#struktur-folder)
-5. [Prasyarat & Instalasi Lokal](#prasyarat--instalasi-lokal)
-6. [Konfigurasi Database Supabase](#konfigurasi-database-supabase)
-7. [Panduan Penggunaan](#panduan-penggunaan)
-8. [Daftar Endpoint API](#daftar-endpoint-api)
-9. [Tim Pengembang & Pengakuan](#tim-pengembang--pengakuan)
-10. [Lisensi](#lisensi)
+1. [Akses Aplikasi](#akses-aplikasi)
+2. [Latar Belakang & Ringkasan Eksperimen](#latar-belakang--ringkasan-eksperimen)
+3. [Fitur Utama](#fitur-utama)
+4. [Panduan Penggunaan](#panduan-penggunaan)
+5. [Teknologi yang Digunakan](#teknologi-yang-digunakan)
+6. [Struktur Folder](#struktur-folder)
+7. [Daftar Endpoint API](#daftar-endpoint-api)
+8. [Tim Pengembang & Pengakuan](#tim-pengembang--pengakuan)
+9. [Lisensi](#lisensi)
+
+---
+
+## Akses Aplikasi
+
+Aplikasi ini dapat langsung digunakan melalui peramban (desktop maupun perangkat seluler) tanpa instalasi lokal:
+
+👉 **[Buka Aplikasi STKI Kelompok 8](https://stki-kelompok8.vercel.app/)**
 
 ---
 
@@ -61,6 +68,15 @@ Aplikasi ini dibangun untuk memvisualisasikan dan membuktikan secara real-time b
 
 ---
 
+## Panduan Penggunaan
+
+1. **Eksplorasi Halaman Pembuka:** Buka [https://stki-kelompok8.vercel.app/](https://stki-kelompok8.vercel.app/) lalu gulir halaman awal untuk menyaksikan transisi 6 fase visualisasi 3D, atau klik **Mulai Eksplorasi Ranking** untuk langsung masuk ke ruang kerja.
+2. **Uji Bias Panjang Dokumen:** Di tab **Komparasi IR**, pilih salah satu preset (`Q01`–`Q10`) atau tambahkan token kategori, lalu geser slider **`b`** dari `0,75` ke `0,50` untuk mengamati pergeseran peringkat profil pelanggan loyal.
+3. **Audit Bobot Token:** Klik tombol inspeksi pada kartu hasil pelanggan mana pun untuk membuka **Calculation Inspector** beserta rincian rumus dan heatmap bobot token.
+4. **Analisis Klaster & Log:** Pindah ke tab **Analitik Visual** untuk meninjau sebaran RFM 3D/PCA 2D, **Database Profil** untuk menyaring korpus pelanggan, atau **Riwayat Pencarian** untuk melihat log eksperimen tersimpan.
+
+---
+
 ## Teknologi yang Digunakan
 
 | Lapisan | Teknologi & Versi | Fungsi |
@@ -69,7 +85,7 @@ Aplikasi ini dibangun untuk memvisualisasikan dan membuktikan secara real-time b
 | **Styling** | Tailwind CSS `3.4.14`, Lucide React `0.453.0` | Tata letak responsif dan ikonografi |
 | **Visualisasi** | Apache ECharts `5.5.1`, Anime.js `3.2.2`, KaTeX `0.16.11` | Grafik analitik, animasi, dan perenderan rumus |
 | **Database** | Supabase (`@supabase/supabase-js` `2.45.4`) | Penyimpanan korpus profil dan log pencarian |
-| **Deployment** | Vercel | Hosting produksi otomatis dari GitHub |
+| **Hosting** | Vercel | Deployment aplikasi web produksi |
 
 ---
 
@@ -111,70 +127,9 @@ stki-kelompok8-app/
 │   ├── irFormatters.js           # Konstanta konfigurasi & fungsi utilitas murni
 │   └── supabase.js               # Inisialisasi klien Supabase
 └── supabase/
-    ├── customer_profiles.csv     # Dataset 3.291 profil pelanggan siap impor
-    └── supabase_schema.sql       # Skema tabel PostgreSQL (customer_profiles & search_logs)
+    ├── customer_profiles.csv     # Dataset 3.291 profil pelanggan
+    └── supabase_schema.sql       # Skema tabel PostgreSQL
 ```
-
----
-
-## Prasyarat & Instalasi Lokal
-
-Pastikan perangkat Anda telah terpasang **Node.js v18+** dan **npm**.
-
-1. **Kloning repositori dan masuk ke direktori aplikasi:**
-
-   ```bash
-   git clone [https://github.com/zakkywf87/stki-kelompok8.git](https://github.com/zakkywf87/stki-kelompok8.git)
-   cd stki-kelompok8/stki-kelompok8-app
-   ```
-
-2. **Pasang seluruh dependensi:**
-
-   ```bash
-   npm install
-   ```
-
-3. **Buat file `.env.local` di root `stki-kelompok8-app/`:**
-
-   ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://<project-id-anda>.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-public-key-anda>
-   ```
-
-4. **Jalankan server pengembangan:**
-
-   ```bash
-   npm run dev
-   ```
-
-5. Buka **[http://localhost:3000](http://localhost:3000)** di peramban Anda.
-
-Perintah tambahan untuk verifikasi build produksi:
-
-```bash
-npm run build
-npm run start
-```
-
----
-
-## Konfigurasi Database Supabase
-
-Untuk mereproduksi data secara mandiri pada akun Supabase baru:
-
-1. Buat proyek baru di [Supabase Dashboard](https://supabase.com/dashboard).
-2. Buka menu **SQL Editor**, salin dan jalankan seluruh isi file `supabase/supabase_schema.sql` untuk membuat tabel `customer_profiles` dan `search_logs`.
-3. Buka menu **Table Editor** → pilih tabel `customer_profiles` → klik **Import data from CSV**, lalu unggah file `supabase/customer_profiles.csv` (`3.291` baris).
-4. Salin **Project URL** dan **anon public key** dari **Project Settings → API** ke file `.env.local` (lokal) atau **Environment Variables** di Vercel (produksi).
-
----
-
-## Panduan Penggunaan
-
-1. **Eksplorasi Halaman Pembuka:** Gulir halaman awal untuk menyaksikan transisi 6 fase visualisasi 3D, atau klik **Mulai Eksplorasi Ranking** untuk langsung masuk ke ruang kerja.
-2. **Uji Bias Panjang Dokumen:** Di tab **Komparasi IR**, pilih salah satu preset (`Q01`–`Q10`) atau tambahkan token kategori, lalu geser slider **`b`** dari `0,75` ke `0,50` untuk mengamati pergeseran peringkat profil pelanggan loyal.
-3. **Audit Bobot Token:** Klik tombol inspeksi pada kartu hasil pelanggan mana pun untuk membuka **Calculation Inspector** beserta rincian rumus dan heatmap bobot token.
-4. **Analisis Klaster & Log:** Pindah ke tab **Analitik Visual** untuk meninjau sebaran RFM 3D/PCA 2D, **Database Profil** untuk menyaring korpus pelanggan, atau **Riwayat Pencarian** untuk melihat log eksperimen tersimpan.
 
 ---
 
