@@ -4,29 +4,20 @@
 
 Aplikasi web interaktif Sistem Temu Kembali Informasi (STKI) untuk menguji **bias panjang dokumen** dan membandingkan performa pemeringkatan **TF-IDF + Cosine Similarity** melawan **Okapi BM25** pada **3.291 profil pelanggan** berbasis klasterisasi **K-Means (`k = 3`)**.
 
-**Akses Aplikasi:** [stki-kelompok8.vercel.app](https://stki-kelompok8.vercel.app/)
+**Akses Aplikasi (Desktop & Seluler):** [Buka Aplikasi STKI Kelompok 8](https://stki-kelompok8.vercel.app/)
 
 ---
 
 ## Daftar Isi
 
-1. [Akses Aplikasi](#akses-aplikasi)
-2. [Latar Belakang & Ringkasan Eksperimen](#latar-belakang--ringkasan-eksperimen)
-3. [Fitur Utama](#fitur-utama)
-4. [Panduan Penggunaan](#panduan-penggunaan)
-5. [Teknologi yang Digunakan](#teknologi-yang-digunakan)
-6. [Struktur Folder](#struktur-folder)
-7. [Daftar Endpoint API](#daftar-endpoint-api)
-8. [Tim Pengembang & Pengakuan](#tim-pengembang--pengakuan)
-9. [Lisensi](#lisensi)
-
----
-
-## Akses Aplikasi
-
-Aplikasi ini dapat langsung digunakan melalui peramban (desktop maupun perangkat seluler) tanpa instalasi lokal:
-
-👉 **[Buka Aplikasi STKI Kelompok 8](https://stki-kelompok8.vercel.app/)**
+1. [Latar Belakang & Ringkasan Eksperimen](#latar-belakang--ringkasan-eksperimen)
+2. [Fitur Utama](#fitur-utama)
+3. [Panduan Penggunaan](#panduan-penggunaan)
+4. [Teknologi yang Digunakan](#teknologi-yang-digunakan)
+5. [Struktur Folder](#struktur-folder)
+6. [Daftar Endpoint API](#daftar-endpoint-api)
+7. [Tim Pengembang & Pengakuan](#tim-pengembang--pengakuan)
+8. [Lisensi](#lisensi)
 
 ---
 
